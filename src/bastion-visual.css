@@ -667,3 +667,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 .ba-wrap .ba-crate-sites .ba-btn img{object-fit:contain;width:32px;height:22px}
 .ba-wrap .ba-crate-sites .ba-btn[data-state=done] img{opacity:.53}
 @media(min-width:420px){.ba-wrap .ba-crate-sites{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+/* A disabled commit button must not look available: the plain gold fill wins on
+ * specificity, so give the disabled gold state its own stronger muted rule. */
+.ba-wrap .ba-btn.ba-gold:disabled {background:#1c2a34;color:var(--bv-muted);border-color:var(--ba-rule);box-shadow:none;text-shadow:none;cursor:default;}
