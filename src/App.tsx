@@ -8,10 +8,10 @@ import {placementPreview} from './placement.mjs';
 import {deviceDescription,mapDevices} from './engine.mjs';
 import {CENTELLA,ESCUDERO} from './assault.mjs';
 import {MAP_PLANS} from './map-plans.mjs';
-import {SaveTransfer} from './SaveTransfer';
+import {SaveTransfer,type ImportPlan} from './SaveTransfer';
 import {useMapCamera} from './map-camera';
 import React,{useEffect,useRef,useState} from 'react';
-import {useLocalSave} from './local-save';
+import {commitLocalSaves,useLocalSave} from './local-save';
 import {EnemyBrief,ShotStats,DoctrinePanel,StatDelta,shortStat} from './CombatStats';
 import {MAPS,boardFor,boardLeft,boardWidth,clamp,TOWERS,DOCTRINES,chooseDoctrine,contractFor,towerAllowed,MASTERY_DAMAGE,tacticSpec,MATERIALS,materialAfter,canFitSteel,canFitCopper,fitSteel,fitCopper,canFitBrass,fitBrass,tacticTargets,activateTactic,POWER,REWARDS,SUPPLY_MAX,SUPPLY_PAYOUTS,rewardAmount,ORDERS,sendHero,moveHero,heroPosition,heroAbility,heroAbilityReady,bossArrival,squadProfile,barracksPost,fieldLine,operation,towerCap,towerPrice,upgradePrice,baseRange,powersAllowed,medalGoal,stageGoal,gateOpen,flankBrief,deviceTargets,activateDevice,medals,order,activateRadio,radioTargets,powerCost,limit,waveFor,forecast,targets,comboTargets,chooseReward,entranceNames,tractorDestinations,relocateTower,relocationUndoBlock,undoRelocation,laneCoverage,combatStats,canUndoTower,EN,create,step,build,upgrade,sell,refund,start,waveLaunchCue,power} from './engine.mjs';
 import {H as CLASSIC_HEIGHT,boardHeight,chooseFork,forkName,betterRelay,createRelay,practiceFrom,relayMark,RELAY_NAME,createConvoy,createObjective,CONVOY_MAP,CONVOY_ROUTE_NAMES,CONVOY_ROUTE_NOTES,chooseConvoyRoute} from './engine.mjs';
@@ -183,6 +183,18 @@ export function App(){
  if(winEntry&&currentVariant&&winPoints.current?.key!==recordKey)winPoints.current={key:recordKey,points:missionPointGain(records,map,currentVariant.id,winEntry)};
  if(!winEntry)winPoints.current=null;
  const availableAwards=[...new Set([...pastAwards,...sessionAwards,...(scored?s.awards:[]),...recordAwards(records,wonRecord)])];
+ function importProgress({next,changes}:ImportPlan){
+  const status=commitLocalSaves([
+   recordStatus.stage(next.records,changes.records>0),relayStatus.stage(next.relay,changes.relay),
+   awardSave.stage(next.awards,changes.awards>0||next.awards.some((id:string)=>!pastAwards.includes(id))),
+   metaStatus.stage(next.upgrades,changes.upgrades>0),heroSave.stage(next.hero,next.hero!==chosenHero),saved.stage(next.sound,next.sound!==volume),
+  ]);
+  if(status==='saved'){
+   if(changes.upgrades)setSessionMeta(null);
+   if(!next.sound&&volume){audio.current?.silence();void unlockLabAudio(false);}
+  }
+  return status;
+ }
  const newAwards=availableAwards.filter(id=>!pastAwards.includes(id));
  const awardStamp=availableAwards.join('|');
  useEffect(()=>{if(scored&&s.awards.some(id=>!sessionAwards.includes(id)))setSessionAwards(prev=>[...new Set([...prev,...s.awards])]);},[s,s.awards.length,sessionAwards,scored]);
@@ -415,7 +427,7 @@ export function App(){
   {soundNote&&<p className="ba-sound-note" id="ba-sound-note" role="status">{soundNote}</p>}
   {screen==='cover'&&!fieldPanel&&<div className="ba-field-tabs" role="group" aria-label="Archivo del bastión"><button className="ba-btn" type="button" onClick={()=>openField('heroes')}>Héroes <small>{heroSpec({id:chosenHero}).name}</small></button><button className="ba-btn" type="button" onClick={()=>openField('book')}>Enciclopedia</button><button className="ba-btn" type="button" onClick={()=>openField('awards')}>Logros <small>{availableAwards.length}/{ACHIEVEMENTS.length}</small></button></div>}
   {screen==='cover'&&fieldPanel&&<FieldPanels kind={fieldPanel} close={closeField} selected={chosenHero} select={id=>{setHeroPick(id);sound('tap');}} ready={heroSave.ready} awards={availableAwards} saveMessage={fieldPanel==='awards'?saveCopy(awardSave,'Logros guardados'):saveCopy(heroSave,'Héroe elegido')}/>}
-  {screen==='cover'&&!fieldPanel&&<SaveTransfer current={{hero:chosenHero,sound:volume,records,relay:bestRelay,awards:availableAwards,upgrades:meta}} ready={heroSave.ready&&saved.ready&&recordStatus.ready&&relayStatus.ready&&awardSave.ready&&metaStatus.ready}/> }
+  {screen==='cover'&&!fieldPanel&&<SaveTransfer onImport={importProgress} current={{hero:chosenHero,sound:volume,records,relay:bestRelay,awards:availableAwards,upgrades:meta}} ready={heroSave.ready&&saved.ready&&recordStatus.ready&&relayStatus.ready&&awardSave.ready&&metaStatus.ready}/> }
   {screen==='cover'&&!fieldPanel&&<CampaignSelector free={free} specials={specials} openSpecials={openSpecials} switchMode={switchMode} chosen={chosen} openFreeMap={i=>{setFree(true);openMap(i);}} openMap={openMap} closeMap={closeMap} launch={launchMap} ready={heroSave.ready} progress={progress} records={records} storage={statusText} relay={{best:bestRelay,launch:launchRelay}} launchSpecial={launchSpecial} upgrades={{free:freePoints,open:()=>setUpgradesOpen(true)}}/>}
   {screen==='cover'&&upgradesOpen&&<Upgrades meta={meta} points={points} medals={[medalCount,medalTotal]} onBuy={buyUpgrade} onUndo={undoUpgrade} onReset={resetUpgrades} onClose={()=>{setUpgradesOpen(false);requestAnimationFrame(()=>document.querySelector('.ba-upgrades-tab')?.scrollIntoView({block:'nearest'}));}} storage={upgradesStorage}/>}
   <div className="ba-hud" hidden={screen==='cover'} tabIndex={-1} aria-label={`Preparación: ${MAPS[map].name} · ${mode}`}><div className="ba-stat ba-life" aria-label={`Base: ${s.hp} de ${s.maxHP}`}><Icon name="heart"/><div><small>BASTIÓN</small><strong>{s.hp}<em>/{s.maxHP}</em></strong></div></div><div className="ba-stat ba-money" aria-label={`Suministros: ${s.cash}. Nivel de envíos ${s.supplyLevel} de ${SUPPLY_MAX}.`}><SupplyCrate/><div><small>SUMINISTROS</small><strong>{s.cash}{inGame&&<em className="ba-supply-tier">Nv. {s.supplyLevel}</em>}</strong></div></div><div className="ba-stat ba-energy" aria-label={`Energía: ${Math.floor(s.energy)}`}><Icon name="bolt"/><div><small>ENERGÍA</small><strong>{Math.floor(s.energy)}<em>/100</em></strong></div><div className="ba-meter"><i style={{width:`${s.energy}%`}}/></div></div></div>
