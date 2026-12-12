@@ -9,12 +9,28 @@ export function SaveTransfer({current,ready,onImport}:{current:Save;ready:boolea
  const [pasting,setPasting]=useState(false),[raw,setRaw]=useState(''),[incoming,setIncoming]=useState<Save|null>(null);
  const [preferences,setPreferences]=useState(false),[error,setError]=useState(''),[result,setResult]=useState('');
  const fileInput=useRef<HTMLInputElement>(null),revision=useRef(0);
+ const canShareFiles=(()=>{try{return typeof navigator.canShare==='function'&&navigator.canShare({files:[new File(['{}'],'x.json',{type:'application/json'})]});}catch{return false;}})();
  const plan=(()=>{try{return incoming?planImport(current,incoming,{preferences}):null;}catch{return null;}})();
  const hasChanges=plan&&Object.values(plan.changes).some(Boolean);
  function clearReview(){revision.current++;setIncoming(null);setPreferences(false);setError('');setResult('');}
  async function copy(){
   try{await navigator.clipboard.writeText(code);setCopyStatus('Código copiado.');}
   catch{setCopyStatus('No se pudo copiar. Selecciona el código y cópialo a mano.');}
+ }
+ async function saveFile(){
+  setCopyStatus('');
+  try{
+   const file=new File([code],'bastion-progreso.json',{type:'application/json'});
+   if(canShareFiles){
+    try{await navigator.share({files:[file]});setCopyStatus('Copia compartida.');return;}
+    catch(err){if(err instanceof Error&&err.name==='AbortError')return;}
+   }
+   const url=URL.createObjectURL(file);
+   const link=document.createElement('a');
+   link.href=url;link.download=file.name;link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),1000);
+   setCopyStatus('Copia guardada. La encontrarás en las descargas de este navegador.');
+  }catch{setCopyStatus('No se pudo guardar el archivo. Usa «Copiar código» en su lugar.');}
  }
  function prepare(){
   setCopyStatus('');
@@ -56,7 +72,10 @@ export function SaveTransfer({current,ready,onImport}:{current:Save;ready:boolea
   {!ready&&<p role="status">Cargando el progreso de este navegador…</p>}
   {code&&<>
    <label>Código de progreso<textarea rows={4} spellCheck={false} readOnly value={code}/></label>
-   <div className="ba-transfer-actions"><button className="ba-btn" type="button" onClick={copy}>Copiar código</button></div>
+   <div className="ba-transfer-actions">
+    <button className="ba-btn" type="button" onClick={copy}>Copiar código</button>
+    <button className="ba-btn" type="button" onClick={()=>void saveFile()}>{canShareFiles?'Compartir copia':'Guardar copia'}</button>
+   </div>
   </>}
   {copyStatus&&<p role="status">{copyStatus}</p>}
   {pasting&&<>
