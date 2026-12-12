@@ -14,7 +14,7 @@ El resultado está en `dist/`. Se sirve como web estática; abrir `dist/index.ht
 
 ## Guardado
 
-Las medallas, mejoras, logros, marca de Relevo y preferencias se guardan en el navegador para esa dirección y puerto. Mantén la misma dirección si quieres recuperar el progreso. No se sincroniza con la web publicada ni con la app y no guarda la partida en curso. Si el navegador bloquea el almacenamiento, se puede jugar pero los cambios duran solo mientras el juego esté abierto. En «Trasladar progreso» puedes exportar un código, pegar uno o elegir una copia JSON de Bastión en formato v1. Antes de confirmar, revisa el resumen. Se conservan las mejores marcas y los logros; se combinan las mejoras solo si alcanzan los puntos. El héroe y el sonido se mantienen salvo que decidas importarlos. Esto no lee automáticamente otra dirección ni traslada partidas en curso.
+Las medallas, mejoras, logros, marca de Relevo y preferencias se guardan en el navegador para esa dirección y puerto. Mantén la misma dirección si quieres recuperar el progreso. No se sincroniza con la web publicada ni con la app y no guarda la partida en curso. Si el navegador bloquea el almacenamiento, se puede jugar pero los cambios duran solo mientras el juego esté abierto. En «Trasladar progreso» puedes exportar un código, guardarlo o compartirlo como archivo `bastion-progreso.json`, pegar uno o elegir una copia JSON de Bastión en formato v1. Antes de confirmar, revisa el resumen. Se conservan las mejores marcas y los logros; se combinan las mejoras solo si alcanzan los puntos. El héroe y el sonido se mantienen salvo que decidas importarlos. Esto no lee automáticamente otra dirección ni traslada partidas en curso.
 
 ## Pruebas
 
