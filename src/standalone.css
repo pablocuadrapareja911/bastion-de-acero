@@ -11,3 +11,10 @@ body {
 @media (max-width: 510px) {
   .standalone-frame .ba-wrap { margin-inline: auto; }
 }
+
+.ba-transfer-review { margin-block: 10px; padding: 8px 10px; border: 1px solid currentColor; border-radius: 7px; }
+.ba-transfer-review ul { margin-block: 6px; padding-inline-start: 22px; line-height: 1.5; }
+.ba-transfer .ba-transfer-preferences { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.ba-transfer-preferences input { flex: 0 0 auto; width: 18px; height: 18px; }
+.ba-transfer p[role="alert"] { color: #ffc4ac; }
+.ba-transfer p[role="status"] { color: #ecf3ce; }
