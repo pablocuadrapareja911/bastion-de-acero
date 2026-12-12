@@ -1,0 +1,32 @@
+{
+  "game": "bastion-de-acero",
+  "version": 1,
+  "data": {
+    "hero": "brujula",
+    "sound": false,
+    "records": {
+      "0:Normal": {
+        "medals": 2,
+        "hp": 16,
+        "kills": 46
+      },
+      "1:Normal": {
+        "medals": 1,
+        "hp": 5,
+        "kills": 36
+      }
+    },
+    "relay": {
+      "leaks": 1,
+      "hp": 5
+    },
+    "awards": [
+      "first",
+      "hero"
+    ],
+    "upgrades": [
+      "t1",
+      "t2"
+    ]
+  }
+}
