@@ -63,6 +63,10 @@ export function SaveTransfer({current,ready,onImport}:{current:Save;ready:boolea
  return <details className="ba-transfer">
   <summary>Trasladar progreso</summary>
   <p>Pasa tus medallas, marca de Relevo, mejoras, logros y preferencias de una versión de Bastión a otra. La partida en curso no se incluye. La copia no se envía a ningún servidor.</p>
+  <ol className="ba-transfer-steps">
+   <li>En el dispositivo que tiene tu progreso: pulsa «Preparar código» y después «{canShareFiles?'Compartir copia':'Guardar copia'}». Envíate el archivo como prefieras, por ejemplo por WhatsApp o Drive.</li>
+   <li>En el que lo recibe: pulsa «Elegir copia», revisa lo que se añade y confirma.</li>
+  </ol>
   <div className="ba-transfer-actions">
    <button className="ba-btn" type="button" disabled={!ready} onClick={prepare}>Preparar código</button>
    <button className="ba-btn" type="button" disabled={!ready} onClick={()=>{clearReview();setPasting(!pasting);setRaw('');}}>Pegar código</button>
