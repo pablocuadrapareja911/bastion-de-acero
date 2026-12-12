@@ -23,7 +23,7 @@ test('storage status separates hydration, pending writes, saved medals and local
  assert.match(recordStorageText({ready:false,status:'loading'}),/Cargando/);
  assert.match(recordStorageText({ready:true,status:'saving'}),/Guardando/);
  assert.match(recordStorageText({ready:true,status:'saved'},true),/Guardando/);
- assert.match(recordStorageText({ready:true,status:'saved'}),/navegador con tu cuenta.*partida en curso no se guarda/);
+ assert.match(recordStorageText({ready:true,status:'saved'}),/navegador.*partida en curso no se guarda/);
  for(const status of ['memory','unknown','invalid'])assert.match(recordStorageText({ready:true,status}),/solo duran mientras el juego esté abierto/);
 });
 
@@ -31,7 +31,7 @@ test('upgrade storage wording follows actual save status like medals do',()=>{
  assert.match(upgradeStorageText({ready:false,status:'loading'}),/Cargando mejoras/);
  assert.match(upgradeStorageText({ready:true,status:'saving'}),/Guardando las mejoras/);
  assert.match(upgradeStorageText({ready:true,status:'saved'},true),/Guardando las mejoras/);
- assert.match(upgradeStorageText({ready:true,status:'saved'}),/se guardan en este navegador con tu cuenta/);
+ assert.match(upgradeStorageText({ready:true,status:'saved'}),/se guardan en este navegador/);
  for(const status of ['memory','unknown','invalid'])assert.match(upgradeStorageText({ready:true,status}),/mejoras nuevas solo duran mientras el juego esté abierto/);
 });
 

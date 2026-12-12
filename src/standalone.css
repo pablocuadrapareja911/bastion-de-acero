@@ -1,0 +1,13 @@
+body {
+  margin: 0;
+  background: #1d241b;
+  color: #edf1ee;
+  font-family: system-ui, sans-serif;
+}
+
+.standalone-frame { padding-inline: 12px; }
+.standalone-frame .ba-benchmark a { text-decoration: underline; }
+
+@media (max-width: 510px) {
+  .standalone-frame .ba-wrap { margin-inline: auto; }
+}
