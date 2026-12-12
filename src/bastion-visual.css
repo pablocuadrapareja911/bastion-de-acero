@@ -1,0 +1,669 @@
+/* Bastión · tactical atlas. Presentation only. Load after the gameplay/layout CSS.
+ * Bright colors carry roles: amber = commit or reward; aqua = inspect or select;
+ * violet = specialist tools; coral = danger. Neither map nor campaign logic changes. */
+.ba-wrap {
+  --bv-void: #0a1124;
+  --bv-base: #0e1930;
+  --bv-panel: #18284b;
+  --bv-line: #5573a4;
+  --bv-text: #f8faff;
+  --bv-muted: #b6c8e7;
+  --bv-aqua: #69ffe0;
+  --bv-amber: #ffdb67;
+  --bv-violet: #d4b5ff;
+  --bv-coral: #ff9a97;
+  --bv-steel: linear-gradient(150deg,#263d68,#162440);
+}
+.ba-wrap .ba-game {
+  color: var(--bv-text);
+  background: var(--bv-base);
+  border-color: #435c8d;
+  box-shadow: 0 6px 24px #060e29a0;
+}
+.ba-wrap .ba-head {
+  background: radial-gradient(ellipse at 0 0,#254a81,transparent 69%),var(--bv-void);
+  border-bottom-color: #435c8d;
+}
+.ba-wrap:not(.ba-mobile-playing) .ba-head {padding: 12px 11px;}
+.ba-wrap .ba-brand {min-width:0;}
+.ba-wrap .ba-brand h1 {color: var(--bv-text);text-shadow:none;}
+.ba-wrap .ba-brand span {color: var(--bv-aqua);}
+.ba-wrap .ba-shield {background:#122543;border-color:#69ffe0a6;color:var(--bv-aqua);box-shadow:inset 0 0 12px #3efde223;}
+.ba-wrap .ba-round {background:#1a2c4e;color:var(--bv-text);border-color:var(--bv-line);box-shadow:none;}
+.ba-wrap .ba-sound-note {background:#111e38;color:var(--bv-muted);border-color:#41597b;}
+.ba-wrap .ba-btn {
+  background:var(--bv-steel);color:var(--bv-text);border-color:var(--bv-line);
+  box-shadow:inset 0 1px #bcdbff24,0 2px #070e20;text-shadow:none;
+}
+.ba-wrap .ba-btn.ba-gold,.ba-wrap .ba-atlas .ba-next-card {
+  background:linear-gradient(128deg,#ffe273,#ffbd40);color:#261800;border-color:#ffec9d;
+  box-shadow:inset 0 1px #fff7cb,0 3px #735019;
+}
+.ba-wrap .ba-btn[aria-pressed=true]:not(.ba-gold) {
+  background:linear-gradient(140deg,#204b58,#163441);color:#dcfff8;border-color:var(--bv-aqua);
+  box-shadow:inset 0 -2px var(--bv-aqua);
+}
+.ba-wrap .ba-btn:disabled {opacity:1;background:#16223a;color:#a6b6d1;border-color:#445576;box-shadow:none;}
+.ba-wrap :is(button,a,summary):focus-visible {outline:2px solid #fff;outline-offset:2px;z-index:3;}
+.ba-wrap .ba-card:focus-visible,.ba-wrap .ba-slot:focus-visible {outline-offset:-3px;}
+@media (hover:hover) and (pointer:fine) {
+  .ba-wrap :is(.ba-btn,.ba-next-card,.ba-route-node,.ba-card,.ba-round):hover:not(:disabled) {filter:brightness(1.17);}
+}
+/* Campaign map and dossiers */
+.ba-wrap .ba-field-tabs {gap:6px;padding:9px 10px 0;}
+.ba-wrap .ba-field-tabs .ba-btn {background:#172844;box-shadow:none;}
+.ba-wrap .ba-field-tabs small {color:var(--bv-violet);}
+.ba-wrap .ba-transfer {background:#111e35;border-color:#405b84;color:var(--bv-muted);margin-block:7px;}
+.ba-wrap .ba-atlas {
+  gap:13px;padding:11px;
+  background:radial-gradient(ellipse at 87% 13%,#194968 0,transparent 36%),linear-gradient(155deg,#15274a,#0b1429 66%);
+}
+.ba-wrap .ba-atlas-tabs {grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;}
+.ba-wrap .ba-atlas-tabs .ba-btn {padding-inline:3px;font-size:clamp(11px,3.3vw,14px);}
+.ba-wrap .ba-atlas-tabs .ba-upgrades-tab {background:#352653;color:#f7eaff;border-color:#9f7ad3;}
+.ba-wrap .ba-atlas-intro {
+  position:relative;isolation:isolate;overflow:hidden;
+  padding:16px 13px;border:1px solid #497bad;border-radius:13px;
+  background:linear-gradient(115deg,#182e55 14%,#123744 92%);
+}
+.ba-wrap .ba-atlas-intro::before {
+  content:'';position:absolute;z-index:-1;inset:0;pointer-events:none;
+  background:repeating-radial-gradient(circle at 94% 45%,#72fde63b 0 1px,transparent 2px 20px),
+    linear-gradient(0deg,transparent 49.5%,#6afde255 50%,transparent 50.5%),
+    linear-gradient(90deg,transparent 93.8%,#6afde255 94%,transparent 94.3%);
+  mask-image:linear-gradient(90deg,transparent 20%,#000 88%);
+}
+.ba-wrap .ba-atlas-intro h2,.ba-wrap .ba-mission-banner h2 {
+  color:var(--bv-text);font-size:clamp(29px,9vw,44px);line-height:.99;text-wrap:balance;
+}
+.ba-wrap .ba-atlas-intro p {max-width:39ch;color:#d8eaff;}
+.ba-wrap .ba-atlas-kicker {color:var(--bv-aqua);}
+.ba-wrap .ba-next-card small,.ba-wrap .ba-next-card .ba-atlas-arrow {color:#3f2801;}
+.ba-wrap .ba-next-card .ba-node {background:#483002;color:#fff3b6;border-color:#6f4c10;border-radius:10px;box-shadow:none;}
+.ba-wrap .ba-atlas-jump {border-color:#53769b;color:var(--bv-aqua);}
+.ba-wrap .ba-atlas-chapter {--bv-sector:#70ffe1;}
+.ba-wrap .ba-atlas-chapter:nth-child(2) {--bv-sector:#ffad93;}
+.ba-wrap .ba-atlas-chapter:nth-child(3) {--bv-sector:#d6b6ff;}
+.ba-wrap .ba-atlas-chapter:nth-child(4) {--bv-sector:#95d4ff;}
+.ba-wrap .ba-atlas-chapter h3 span {color:var(--bv-sector);}
+.ba-wrap .ba-atlas-chapter ol {border-left-color:var(--bv-sector);}
+.ba-wrap .ba-atlas-chapter li::before {background:var(--bv-sector);}
+.ba-wrap .ba-atlas .ba-route-node {
+  background:var(--bv-steel);border-color:#526a94;border-radius:9px;color:var(--bv-text);
+}
+.ba-wrap .ba-route-node .ba-node {background:#14243e;border-color:#6d8caf;color:var(--bv-sector);border-radius:8px;box-shadow:none;}
+.ba-wrap .ba-route-node small,.ba-wrap .ba-route-node .ba-atlas-arrow {color:var(--bv-muted);}
+.ba-wrap .ba-route-node.ba-route-locked {background:#131e35;border-color:#405275;}
+.ba-wrap .ba-route-locked .ba-node {color:#b7c3da;background:#17243b;border-color:#546486;}
+.ba-wrap .ba-route-node.ba-route-next {border-color:var(--bv-amber);box-shadow:inset 3px 0 var(--bv-amber);}
+.ba-wrap .ba-route-next small {color:var(--bv-amber);}
+.ba-wrap .ba-mission-banner {
+  --bv-biome:#71ffe0;
+  --bv-biome-dark:#164b50;
+  background:repeating-linear-gradient(137deg,#ffffff0b 0 1px,transparent 1px 10px),linear-gradient(130deg,#101d38,var(--bv-biome-dark));
+  border-color:var(--bv-biome);box-shadow:inset 3px 0 var(--bv-biome);
+}
+.ba-wrap .ba-mission-banner.ba-map1,.ba-wrap .ba-mission-banner.ba-map7 {--bv-biome:#a4dcff;--bv-biome-dark:#214a73;}
+.ba-wrap .ba-mission-banner.ba-map2,.ba-wrap .ba-mission-banner.ba-map6 {--bv-biome:#ffdc91;--bv-biome-dark:#5d3e33;}
+.ba-wrap .ba-mission-banner.ba-map3,.ba-wrap .ba-mission-banner.ba-map8 {--bv-biome:#6ef0ff;--bv-biome-dark:#1c465a;}
+.ba-wrap .ba-mission-banner.ba-map4 {--bv-biome:#ff9b8d;--bv-biome-dark:#632e43;}
+.ba-wrap .ba-mission-banner.ba-map5,.ba-wrap .ba-mission-banner.ba-map9 {--bv-biome:#d4b5ff;--bv-biome-dark:#432957;}
+.ba-wrap .ba-mission-banner .ba-atlas-kicker {color:var(--bv-biome);}
+.ba-wrap .ba-variant,.ba-wrap .ba-route-brief {background:#172747;border-color:#4d6793;}
+.ba-wrap .ba-variant h3 {color:var(--bv-text);}
+.ba-wrap .ba-variant-lead {background:linear-gradient(145deg,#383255,#1c2848);border-color:var(--bv-amber);}
+.ba-wrap .ba-variant-locked {background:#121e35;border-color:#405474;}
+.ba-wrap .ba-variant-locked .ba-atlas-kicker,.ba-wrap .ba-variant-note {color:var(--bv-muted);}
+.ba-wrap .ba-relay-card {background:linear-gradient(145deg,#302444,#172747);border-color:#a681ca;}
+/* Archive, hero selection and upgrades. */
+.ba-wrap .ba-field-panel {background:linear-gradient(140deg,#233359,#111d36);border-color:#6d77a8;}
+.ba-wrap .ba-field-panel h2,.ba-wrap .ba-upgrades h2 {color:var(--bv-text);}
+.ba-wrap .ba-book-page {background:linear-gradient(90deg,#ddd6f3 0%,#cec3e8 31%,#aaa0c9 32%,#f8edff 34%,#e1daf1 100%);color:#221739;border-color:#a996cb;}
+.ba-wrap .ba-book-page .ba-book-extra {border-color:#8b72ad;}
+.ba-wrap .ba-award-list li {background:#172544;border-color:#506489;}
+.ba-wrap .ba-award-list li[data-earned=true] {background:#1a413e;border-color:var(--bv-aqua);}
+.ba-wrap .ba-award-list li>span {color:var(--bv-amber);}
+.ba-wrap .ba-upgrades {background:linear-gradient(168deg,#302853,#161e3a 57%,#101a33);border-color:#aa83d8;}
+.ba-wrap .ba-upgrades-tip {background:#f2e5ff;color:#271542;border-color:#cfaaff;box-shadow:0 2px #160e2c;}
+.ba-wrap .ba-upgrades-points {background:#2c2454;border-color:#ad88db;}
+.ba-wrap .ba-upgrades .ba-node-picked {outline-color:var(--bv-aqua);}
+.ba-wrap .ba-roster-picked {border-color:var(--bv-aqua);}
+/* Combat chrome: leave canvas, playable footprint and dock geometry untouched. */
+.ba-wrap.ba-mobile-playing :is(.ba-head,.ba-hud,.ba-rim,.ba-mobile-wave) {background:#101c35;}
+.ba-wrap .ba-mobile-wave small {color:var(--bv-aqua);}
+.ba-wrap .ba-mobile-wave strong,.ba-wrap .ba-mobile-context>span {color:var(--bv-text);}
+.ba-wrap .ba-stat {font-variant-numeric:tabular-nums;}
+.ba-wrap .ba-stat.ba-life svg {color:var(--bv-coral);}
+.ba-wrap .ba-stat.ba-energy svg {color:var(--bv-aqua);}
+.ba-wrap .ba-rim .ba-sector-view {border-color:#42678a;}
+.ba-wrap .ba-mobile-camera .ba-round {background:#131e36ec;border-color:#7190c3;color:#eff8ff;}
+.ba-wrap .ba-mobile-dock {background:linear-gradient(175deg,#253d66,#111e3b 68%);}
+.ba-wrap .ba-mobile-dock .ba-card {
+  --bv-unit:#9cc5f6;--bv-unit-bg:#234877;
+  background:radial-gradient(ellipse at 50% 25%,var(--bv-unit-bg),#111c36 92%);
+  border-color:var(--bv-unit);color:#fff;box-shadow:inset 0 -2px var(--bv-unit),0 2px #080f22;
+}
+.ba-wrap .ba-mobile-dock .ba-mortar,.ba-wrap .ba-mobile-dock .ba-rocket {--bv-unit:#ffc085;--bv-unit-bg:#78402d;}
+.ba-wrap .ba-mobile-dock .ba-tesla {--bv-unit:#d6b4ff;--bv-unit-bg:#61438e;}
+.ba-wrap .ba-mobile-dock .ba-barracks,.ba-wrap .ba-mobile-dock .ba-allied-tank {--bv-unit:#9aefae;--bv-unit-bg:#2b664f;}
+.ba-wrap .ba-mobile-dock .ba-gunner {--bv-unit:#7bddef;--bv-unit-bg:#255565;}
+.ba-wrap .ba-mobile-dock .ba-comet {--bv-unit:#ffab86;--bv-unit-bg:#7e3b49;}
+.ba-wrap .ba-mobile-dock .ba-pulse {--bv-unit:#95e7ff;--bv-unit-bg:#216180;}
+.ba-wrap .ba-mobile-dock .ba-roster-toggle {--bv-unit:#d6b4ff;--bv-unit-bg:#4b3478;}
+.ba-wrap .ba-mobile-dock .ba-card .ba-price {background:#ffdf79;color:#251901;}
+.ba-wrap .ba-mobile-dock .ba-card:is(.ba-comet,.ba-pulse) .ba-price {background:#abedff;color:#122539;}
+.ba-wrap .ba-mobile-dock .ba-card.ba-unready .ba-price {background:#35334e;color:#f6e5eb;}
+.ba-wrap .ba-mobile-dock .ba-card[aria-pressed=true] {
+  border-color:#fff6bc;box-shadow:inset 0 0 0 2px var(--bv-amber),0 0 9px #ffcc4975;
+}
+.ba-wrap .ba-flank-hint {border-inline-start:3px solid var(--bv-coral);background:#40263d;color:#ffeae5;}
+.ba-wrap .ba-mobile-dialog,.ba-wrap .ba-mobile-dialog .ba-console {background:#14223c;color:var(--bv-text);border-color:#7597cc;}
+.ba-wrap .ba-mobile-dialog-top {background:#23395e;border-color:#7797c5;}
+.ba-wrap .ba-mobile-dialog-top h2 {color:var(--bv-text);}
+.ba-wrap .ba-mobile-dialog::backdrop {background:#080d20ad;}
+.ba-wrap .ba-site-preview {background:#17294a;border-color:#7597cc;}
+.ba-wrap .ba-site-routes>span {background:#243e64;}
+.ba-wrap .ba-overlay {background:#090e29b5;}
+.ba-wrap .ba-modal {background:linear-gradient(150deg,#293d69,#141c36 82%);border-color:#8ba8d8;box-shadow:0 8px 23px #080e23c2;}
+.ba-wrap .ba-modal h2 {color:var(--bv-text);text-shadow:none;}
+.ba-wrap .ba-modal .ba-index {color:var(--bv-aqua);}
+.ba-wrap .ba-modal .ba-tip {background:#47283f;border-color:#df8997;color:#ffe0dd;}
+.ba-wrap .ba-modal.ba-boss-modal {border-color:var(--bv-coral);background:linear-gradient(#522b49,#1c1c37);}
+.ba-wrap .ba-boss-modal .ba-index,.ba-wrap .ba-result[data-bastion-outcome=lost] .ba-index {color:var(--bv-coral);}
+.ba-wrap .ba-result[data-bastion-outcome=won] {background:linear-gradient(150deg,#204e53,#142544 68%);border-color:var(--bv-aqua);}
+.ba-wrap .ba-result[data-bastion-outcome=lost] {background:linear-gradient(150deg,#582e50,#211b37 68%);border-color:var(--bv-coral);}
+.ba-wrap .ba-medal-result {background:#131c31;border-color:var(--bv-amber);color:#ffedaf;}
+.ba-wrap .ba-result .ba-practice {background:#263357;border-color:#b18be8;color:#f7eaff;}
+@media (min-width:720px) {
+  .ba-wrap.ba-mobile-preview:not(.ba-mobile-playing) {max-width:720px;}
+  .ba-wrap .ba-atlas-intro {padding:20px 16px;}
+}
+/* Small-screen fixes found in the design review. */
+.ba-wrap .ba-upgrades-banner {top:0;padding:3px 17px;background:#32295b;border-color:#ac86e0;}
+.ba-wrap .ba-upgrades-banner span {color:#f3e8ff;text-shadow:none;}
+.ba-wrap .ba-upgrades {padding-top:34px;}
+.ba-wrap .ba-upgrades-close {background:#403265;border-color:#ad95d5;}
+.ba-wrap .ba-book-plate {min-width:0;}
+.ba-wrap .ba-book-plate .ba-file-art {width:min(100%,86px);min-width:0;}
+.ba-wrap .ba-roster article {background:#14233e;border-color:#536f99;}
+.ba-wrap .ba-roster article.ba-roster-picked {background:#1c3b4a;border-color:var(--bv-aqua);}
+.ba-wrap .ba-transfer summary {color:#ecf4ff;}
+.ba-wrap .ba-benchmark {color:#dae9ff;border-color:#526d92;}
+.ba-wrap .ba-mobile-credit .ba-benchmark a,.ba-wrap .ba-credits a {color:#7cffe3;}
+.ba-wrap .ba-credits {color:#adc5de;}
+.ba-wrap .ba-mobile-credit {background:var(--bv-void);border-radius:10px;}
+.ba-wrap .ba-mobile-credit .ba-fine {color:#adc5de;}
+
+/* Display face: Chakra Petch, Cadson Demak, SIL Open Font License 1.1.
+ * Use it at gameplay glance sizes; the familiar system face remains for tight cards,
+ * language-heavy briefings, instructions and account actions. */
+@font-face {
+  font-family:"Bastión Display";
+  src:url('./fonts/chakra-petch-bold-latin.woff2') format('woff2');
+  font-weight:700;font-style:normal;font-display:swap;
+}
+.ba-wrap {--bv-display:"Bastión Display",system-ui,-apple-system,sans-serif;}
+.ba-wrap :is(.ba-brand h1,.ba-atlas-intro h2,.ba-mission-banner h2,.ba-next-card strong,.ba-field-panel h2,.ba-modal h2,.ba-upgrades-banner span,.ba-mobile-dialog h2,.ba-mobile-wave-name strong) {
+  font-family:var(--bv-display);font-weight:700;
+}
+.ba-wrap :is(.ba-brand h1,.ba-atlas-intro h2,.ba-mission-banner h2,.ba-modal h2) {letter-spacing:-.015em;}
+.ba-wrap :is(.ba-atlas-intro h2,.ba-mission-banner h2) {line-height:1.03;}
+.ba-wrap .ba-mobile-wave-name strong {font-size:13px;letter-spacing:0;}
+.ba-wrap.ba-mobile-playing .ba-brand h1 {font-size:16px;}
+.ba-wrap.ba-mobile-playing .ba-stat strong {font-family:var(--bv-display);font-weight:700;font-size:13px;}
+.ba-wrap .ba-mobile-preview .ba-site-price b,.ba-wrap.ba-mobile-preview .ba-site-price b {font-family:var(--bv-display);font-size:12px;}
+.ba-wrap .ba-mobile-dock .ba-card .ba-price {font-family:var(--bv-display);font-weight:700;font-variant-numeric:tabular-nums;}
+.ba-wrap .ba-mobile-wave .ba-gold {font-family:var(--bv-display);font-weight:700;font-size:13px;}
+
+/*!
+Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+*/
+
+/* High-definition console: crisp borders, stronger type hierarchy and flat readout surfaces. */
+.ba-wrap {
+  --bv-text:#f7faff;
+  --bv-muted:#cad8ee;
+  --bv-line:#7292c1;
+  --bv-steel:#1a2d50;
+}
+.ba-wrap .ba-game {border-color:#5776a6;box-shadow:0 3px 10px #060b1b80;}
+.ba-wrap .ba-head {background:#101f3a;border-bottom-color:#6685b4;}
+.ba-wrap .ba-shield {background:#112b43;box-shadow:none;}
+.ba-wrap .ba-round {background:#1a3052;box-shadow:none;}
+.ba-wrap .ba-btn {box-shadow:none;}
+.ba-wrap .ba-btn[aria-pressed=true]:not(.ba-gold) {background:#143d47;box-shadow:inset 0 -2px var(--bv-aqua);}
+.ba-wrap .ba-btn.ba-gold,.ba-wrap .ba-atlas .ba-next-card {background:#ffcf56;color:#221600;box-shadow:inset 0 -2px #ad741f;}
+.ba-wrap .ba-atlas {background:#0c172b;gap:12px;}
+.ba-wrap .ba-atlas-intro {background:#152b49;border-color:#6188b2;box-shadow:inset 3px 0 #64d8d1;}
+.ba-wrap .ba-atlas-intro::before {opacity:.48;}
+.ba-wrap .ba-atlas-intro p {color:#e1ecfc;}
+.ba-wrap .ba-field-tabs .ba-btn {background:#172744;border-color:#6281ae;}
+.ba-wrap .ba-transfer,.ba-wrap .ba-sound-note {background:#101d35;}
+.ba-wrap .ba-transfer {border-color:#5978a4;}
+.ba-wrap .ba-atlas .ba-route-node {background:#1a2b48;border-color:#6482af;}
+.ba-wrap .ba-atlas .ba-route-node.ba-route-locked {background:#111d34;border-color:#556e99;}
+.ba-wrap .ba-atlas .ba-route-node.ba-route-next {border-color:#ffcf56;}
+.ba-wrap .ba-route-node .ba-node {background:#10203a;}
+.ba-wrap .ba-route-locked small {color:#c1cfe7;}
+.ba-wrap .ba-route-node strong,.ba-wrap .ba-next-card small {letter-spacing:.015em;}
+.ba-wrap .ba-mobile-dock {background:#12213d;}
+.ba-wrap .ba-mobile-dock .ba-card {
+  background:linear-gradient(180deg,var(--bv-unit-bg),color-mix(in srgb,var(--bv-unit-bg) 42%,#111b33));
+  border-color:var(--bv-unit);box-shadow:inset 0 -2px var(--bv-unit);
+}
+.ba-wrap .ba-mobile-dock .ba-card[aria-pressed=true] {border-color:#fff5b1;box-shadow:inset 0 0 0 2px #ffcf56;}
+.ba-wrap .ba-mobile-dock .ba-card.ba-unready {opacity:1;}
+.ba-wrap .ba-mobile-dock .ba-card.ba-unready .ba-art {opacity:.68;}
+.ba-wrap .ba-mobile-dock .ba-card.ba-unready .ba-price {background:#28273d;color:#f2e9f6;box-shadow:inset 0 0 0 1px #9eaac6;}
+.ba-wrap .ba-mobile-dock .ba-card strong {text-shadow:0 1px 1px #090f24;}
+.ba-wrap .ba-mobile-dock .ba-card .ba-price {border-radius:3px;}
+.ba-wrap.ba-mobile-playing :is(.ba-head,.ba-hud,.ba-rim,.ba-mobile-wave) {background:#0f1b35;}
+.ba-wrap .ba-mobile-wave-name small {letter-spacing:.075em;}
+.ba-wrap .ba-mobile-context>span {color:#f7faff;}
+.ba-wrap .ba-site-preview,.ba-wrap .ba-mobile-dialog {background:#142441;border-color:#7d9bcc;}
+.ba-wrap .ba-site-routes>span {background:#213c65;}
+.ba-wrap .ba-site-price span,.ba-wrap .ba-site-routes small {color:#d7e9ff;}
+.ba-wrap .ba-mobile-dialog-top {background:#20365c;border-color:#90abcf;}
+.ba-wrap .ba-modal {box-shadow:0 6px 16px #070d22ab;}
+
+/* Military diorama pass: olive drab, sand and signal orange. No neon, no violet.
+ * Same roles as before: signal orange = commit or reward; khaki = inspect or select;
+ * sand = specialist tools; brick = danger. Crisp edges and geometry are unchanged. */
+.ba-wrap {
+  --bv-void:#12150d;--bv-base:#181d11;--bv-panel:#202813;
+  --bv-line:#7d8756;--bv-text:#f2efdd;--bv-muted:#c4bfa2;
+  --bv-aqua:#d2db9c;--bv-amber:#ef8a1f;--bv-violet:#d9c389;--bv-coral:#d95f3c;
+  --bv-steel:#26311a;
+}
+.ba-wrap .ba-game {border-color:#57663c;box-shadow:0 3px 10px #080a0480;}
+.ba-wrap .ba-head {background:#1c2413;border-bottom-color:#5f6d3e;}
+.ba-wrap .ba-shield {background:#1f2d16;border-color:#aab76a;color:var(--bv-aqua);box-shadow:none;}
+.ba-wrap .ba-round {background:#232d17;border-color:var(--bv-line);}
+.ba-wrap .ba-sound-note,.ba-wrap .ba-transfer {background:#151c0f;border-color:#525f35;}
+.ba-wrap .ba-btn {background:var(--bv-steel);border-color:var(--bv-line);box-shadow:none;}
+.ba-wrap .ba-btn[aria-pressed=true]:not(.ba-gold) {background:#31401e;color:#eef2d8;border-color:var(--bv-aqua);box-shadow:inset 0 -2px var(--bv-aqua);}
+.ba-wrap .ba-btn:disabled {background:#1b2113;color:#9aa07e;border-color:#48522f;}
+.ba-wrap .ba-btn.ba-gold,.ba-wrap .ba-atlas .ba-next-card {
+  background:linear-gradient(150deg,#f6a53c,#e07a12);color:#261700;border-color:#f7c381;
+  box-shadow:inset 0 -2px #a85f0e;
+}
+.ba-wrap .ba-field-tabs .ba-btn {background:#1d2514;border-color:#67754a;}
+.ba-wrap .ba-atlas {background:#141a0e;}
+.ba-wrap .ba-atlas-tabs .ba-upgrades-tab {background:#2f2a16;color:#f0e6c4;border-color:#b39a5f;}
+.ba-wrap .ba-atlas-intro {background:#1a2413;border-color:#7f8f57;box-shadow:inset 3px 0 var(--bv-aqua);}
+.ba-wrap .ba-atlas-intro::before {
+  opacity:1;
+  background:repeating-radial-gradient(circle at 94% 45%,#8fa05d30 0 1px,transparent 2px 22px),
+    linear-gradient(0deg,transparent 49.5%,#7d875124 50%,transparent 50.5%),
+    linear-gradient(90deg,transparent 93.8%,#7d875124 94%,transparent 94.3%);
+}
+.ba-wrap .ba-atlas-intro p {color:#e3e5cd;}
+.ba-wrap .ba-next-card small,.ba-wrap .ba-next-card .ba-atlas-arrow {color:#3a2204;}
+.ba-wrap .ba-next-card .ba-node {background:#4a2f08;color:#ffe0ae;border-color:#7a5416;}
+.ba-wrap .ba-atlas-jump {border-color:#7d8f56;}
+.ba-wrap .ba-atlas-chapter {--bv-sector:#cfd98e;}
+.ba-wrap .ba-atlas-chapter:nth-child(2) {--bv-sector:#dd7a4e;}
+.ba-wrap .ba-atlas-chapter:nth-child(3) {--bv-sector:#d9c389;}
+.ba-wrap .ba-atlas-chapter:nth-child(4) {--bv-sector:#93a7b4;}
+.ba-wrap .ba-atlas .ba-route-node {background:#1e2815;border-color:#69774a;}
+.ba-wrap .ba-route-node .ba-node {background:#141d0e;border-color:#7d8f57;}
+.ba-wrap .ba-atlas .ba-route-node.ba-route-locked {background:#171f10;border-color:#4a5533;}
+.ba-wrap .ba-route-locked .ba-node {color:#a9ad8f;background:#182111;border-color:#525c3a;}
+.ba-wrap .ba-route-locked small {color:#bfc2a4;}
+.ba-wrap .ba-atlas .ba-route-node.ba-route-next {border-color:var(--bv-amber);box-shadow:inset 3px 0 var(--bv-amber);}
+.ba-wrap .ba-mission-banner {--bv-biome:#aabd7c;--bv-biome-dark:#37411f;
+  background:repeating-linear-gradient(137deg,#ffffff08 0 1px,transparent 1px 10px),linear-gradient(130deg,#141c0e,var(--bv-biome-dark));}
+.ba-wrap .ba-mission-banner.ba-map1,.ba-wrap .ba-mission-banner.ba-map7 {--bv-biome:#b6c4ae;--bv-biome-dark:#39463a;}
+.ba-wrap .ba-mission-banner.ba-map2,.ba-wrap .ba-mission-banner.ba-map6 {--bv-biome:#dcc389;--bv-biome-dark:#4f4224;}
+.ba-wrap .ba-mission-banner.ba-map3,.ba-wrap .ba-mission-banner.ba-map8 {--bv-biome:#aabd7c;--bv-biome-dark:#37411f;}
+.ba-wrap .ba-mission-banner.ba-map4 {--bv-biome:#dd7a4e;--bv-biome-dark:#4c281a;}
+.ba-wrap .ba-mission-banner.ba-map5,.ba-wrap .ba-mission-banner.ba-map9 {--bv-biome:#c9b072;--bv-biome-dark:#463a1f;}
+.ba-wrap .ba-variant,.ba-wrap .ba-route-brief {background:#1a2312;border-color:#5a6840;}
+.ba-wrap .ba-variant-lead {background:linear-gradient(145deg,#34301b,#1f2613);border-color:var(--bv-amber);}
+.ba-wrap .ba-variant-locked {background:#151d0f;border-color:#465230;}
+.ba-wrap .ba-relay-card {background:linear-gradient(145deg,#2c2a15,#1a2312);border-color:#b39a5f;}
+.ba-wrap .ba-field-panel {background:linear-gradient(140deg,#252f1a,#161d0f);border-color:#7c8460;}
+.ba-wrap .ba-book-page {background:linear-gradient(90deg,#ddd2b2 0%,#cfc29c 31%,#a89a72 32%,#f2ead2 34%,#e0d5b4 100%);color:#241d0c;border-color:#a5926a;}
+.ba-wrap .ba-book-page .ba-book-extra {border-color:#8b7c52;}
+.ba-wrap .ba-award-list li {background:#1b2412;border-color:#56633a;}
+.ba-wrap .ba-award-list li[data-earned=true] {background:#2b3a1c;border-color:var(--bv-aqua);}
+.ba-wrap .ba-upgrades {background:linear-gradient(168deg,#2c2a16,#161d0f 57%,#141a0e);border-color:#b39a5f;}
+.ba-wrap .ba-upgrades-tip {background:#ece1bd;color:#2b2110;border-color:#cbb277;box-shadow:0 2px #171207;}
+.ba-wrap .ba-upgrades-points {background:#282514;border-color:#b39a5f;}
+.ba-wrap.ba-mobile-playing :is(.ba-head,.ba-hud,.ba-rim,.ba-mobile-wave) {background:#141a0e;}
+.ba-wrap .ba-rim .ba-sector-view {border-color:#5c6a40;}
+.ba-wrap .ba-mobile-camera .ba-round {background:#1a2212ec;border-color:#8a9a5e;color:#eef2dc;}
+.ba-wrap .ba-mobile-dock {background:linear-gradient(175deg,#26311a,#161e0f 68%);}
+.ba-wrap .ba-mobile-dock .ba-card {
+  --bv-unit:#b7c787;--bv-unit-bg:#36431e;
+  background:linear-gradient(180deg,var(--bv-unit-bg),color-mix(in srgb,var(--bv-unit-bg) 42%,#12180c));
+  border-color:var(--bv-unit);box-shadow:inset 0 -2px var(--bv-unit);
+}
+.ba-wrap .ba-mobile-dock .ba-mortar,.ba-wrap .ba-mobile-dock .ba-rocket {--bv-unit:#f0a05c;--bv-unit-bg:#5e3c1c;}
+.ba-wrap .ba-mobile-dock .ba-tesla {--bv-unit:#dcc389;--bv-unit-bg:#544620;}
+.ba-wrap .ba-mobile-dock .ba-barracks,.ba-wrap .ba-mobile-dock .ba-allied-tank {--bv-unit:#a4c07f;--bv-unit-bg:#3c4f27;}
+.ba-wrap .ba-mobile-dock .ba-gunner {--bv-unit:#c6cf9a;--bv-unit-bg:#444a24;}
+.ba-wrap .ba-mobile-dock .ba-comet {--bv-unit:#dd8a63;--bv-unit-bg:#5c3020;}
+.ba-wrap .ba-mobile-dock .ba-pulse {--bv-unit:#cdd6a6;--bv-unit-bg:#4b5127;}
+.ba-wrap .ba-mobile-dock .ba-roster-toggle {--bv-unit:#d9c389;--bv-unit-bg:#4d4022;}
+.ba-wrap .ba-mobile-dock .ba-card .ba-price {background:#ecd38c;color:#261a05;}
+.ba-wrap .ba-mobile-dock .ba-card:is(.ba-comet,.ba-pulse) .ba-price {background:#dfe6b4;color:#20260f;}
+.ba-wrap .ba-mobile-dock .ba-card.ba-unready .ba-price {background:#2c2d20;color:#e6e2c6;box-shadow:inset 0 0 0 1px #8a8f6e;}
+.ba-wrap .ba-mobile-dock .ba-card[aria-pressed=true] {border-color:#fff5d0;box-shadow:inset 0 0 0 2px #f6a53c;}
+.ba-wrap .ba-mobile-dock .ba-card strong {text-shadow:0 1px 1px #0a0d05;}
+.ba-wrap .ba-flank-hint {border-inline-start-color:var(--bv-coral);background:#382015;color:#f2dcc9;}
+.ba-wrap .ba-mobile-dialog,.ba-wrap .ba-mobile-dialog .ba-console {background:#1a2212;border-color:#8a9a5e;}
+.ba-wrap .ba-mobile-dialog-top {background:#26311a;border-color:#8fa15f;}
+.ba-wrap .ba-mobile-dialog::backdrop {background:#0a0d05ad;}
+.ba-wrap .ba-site-preview {background:#1b2513;border-color:#8a9a5e;}
+.ba-wrap .ba-site-routes>span {background:#28351a;}
+.ba-wrap .ba-site-price span,.ba-wrap .ba-site-routes small {color:#dbe3bd;}
+.ba-wrap .ba-overlay {background:#0b0e06b8;}
+.ba-wrap .ba-modal {background:linear-gradient(150deg,#29341c,#151b0f 82%);border-color:#9aa86e;box-shadow:0 6px 16px #070904ab;}
+.ba-wrap .ba-modal .ba-tip {background:#3c2317;border-color:#c97b57;color:#f2dcc9;}
+.ba-wrap .ba-modal.ba-boss-modal {border-color:var(--bv-coral);background:linear-gradient(#3f2115,#191b0f);}
+.ba-wrap .ba-result[data-bastion-outcome=won] {background:linear-gradient(150deg,#2a3d1c,#151d0f 68%);border-color:var(--bv-aqua);}
+.ba-wrap .ba-result[data-bastion-outcome=lost] {background:linear-gradient(150deg,#41231a,#1a190f 68%);border-color:var(--bv-coral);}
+.ba-wrap .ba-medal-result {background:#181d10;border-color:var(--bv-amber);color:#f0d9a0;}
+.ba-wrap .ba-result .ba-practice {background:#2a2917;border-color:#b39a5f;color:#f0e6c4;}
+.ba-wrap .ba-upgrades-banner {background:#282612;border-color:#b39a5f;}
+.ba-wrap .ba-upgrades-banner span {color:#f0ead0;}
+.ba-wrap .ba-upgrades-close {background:#322d16;border-color:#ab9660;}
+.ba-wrap .ba-roster article {background:#18210f;border-color:#5a6840;}
+.ba-wrap .ba-roster article.ba-roster-picked {background:#27341b;border-color:var(--bv-aqua);}
+.ba-wrap .ba-transfer summary {color:#e9ecd6;}
+.ba-wrap .ba-benchmark {color:#d4dab9;border-color:#5c6a40;}
+.ba-wrap .ba-mobile-credit .ba-benchmark a,.ba-wrap .ba-credits a {color:#d2db9c;}
+.ba-wrap .ba-credits,.ba-wrap .ba-mobile-credit .ba-fine {color:#b5b293;}
+
+/* Vivid field accents. The green is sampled from the color reference, not imported as art. */
+.ba-wrap {
+  --bv-void:#141713;--bv-base:#191d19;--bv-panel:#222822;
+  --bv-line:#757f70;--bv-steel:#2a312a;--bv-text:#f3f2e8;--bv-muted:#c9cec3;
+  --bv-aqua:#01f603;--bv-amber:#ff8d0b;--bv-coral:#ff9268;
+  --field-green-ink:#09210b;--field-orange-ink:#2a1405;
+}
+.ba-wrap .ba-game,.ba-wrap .ba-head,.ba-wrap .ba-atlas-intro {border-color:#6d7768;}
+.ba-wrap .ba-head,.ba-wrap .ba-field-tabs .ba-btn {background:#222822;}
+.ba-wrap .ba-atlas,.ba-wrap :is(.ba-transfer,.ba-sound-note) {background:#191d19;}
+.ba-wrap .ba-atlas-intro {background:#262d25;box-shadow:inset 3px 0 #73896f;}
+.ba-wrap .ba-atlas-intro::before {opacity:.6;}
+.ba-wrap .ba-round,.ba-wrap .ba-shield {background:#282f28;border-color:#74816f;}
+.ba-wrap .ba-shield,.ba-wrap .ba-brand span,.ba-wrap .ba-atlas-kicker {color:#c6d5bf;}
+.ba-wrap :is(.ba-mission-banner,.ba-field-panel,.ba-upgrades,.ba-modal) {background:#242a24;}
+.ba-wrap :is(.ba-variant,.ba-route-brief,.ba-relay-card,.ba-roster article,.ba-award-list li) {background:#272e26;border-color:#687665;}
+.ba-wrap .ba-variant-lead {border-color:var(--bv-amber);}
+.ba-wrap .ba-variant-locked,.ba-wrap .ba-atlas .ba-route-node.ba-route-locked {background:#1c211c;border-color:#515950;}
+.ba-wrap .ba-atlas .ba-route-node {background:#292f28;border-color:#667262;}
+.ba-wrap .ba-atlas .ba-route-node.ba-route-next {border-color:var(--bv-amber);}
+.ba-wrap .ba-route-node .ba-node {background:#1e231e;border-color:#677563;}
+.ba-wrap .ba-btn.ba-gold {background:var(--bv-aqua);color:var(--field-green-ink);border-color:#4dff4a;box-shadow:none;}
+.ba-wrap .ba-btn[aria-pressed=true]:not(.ba-gold) {background:var(--bv-aqua);color:var(--field-green-ink);border-color:#4dff4a;box-shadow:none;}
+.ba-wrap .ba-atlas-tabs .ba-upgrades-tab[aria-pressed=true] small,.ba-wrap .ba-field-tabs .ba-btn[aria-pressed=true] small {color:inherit;}
+.ba-wrap .ba-atlas .ba-next-card {background:var(--bv-amber);color:var(--field-orange-ink);border-color:#ffac55;box-shadow:none;}
+.ba-wrap .ba-atlas .ba-basin-card {background:#333d32;color:var(--bv-text);border-color:#849180;}
+.ba-wrap .ba-atlas .ba-basin-card :is(small,.ba-atlas-arrow) {color:#e1e8d8;}
+.ba-wrap .ba-mobile-wave small,.ba-wrap .ba-mobile-context>span {color:#e1e9da;}
+.ba-wrap.ba-mobile-playing :is(.ba-head,.ba-hud,.ba-rim,.ba-mobile-wave) {background:#191e1a;}
+.ba-wrap .ba-mobile-dock {background:#232923;}
+.ba-wrap .ba-mobile-dock .ba-card {background:#343e32;border-color:var(--bv-unit);box-shadow:none;}
+.ba-wrap .ba-mobile-dock .ba-card:is(.ba-mortar,.ba-rocket) {background:#483322;--bv-unit:#ff9c41;}
+.ba-wrap .ba-mobile-dock .ba-card:is(.ba-tesla,.ba-roster-toggle) {background:#3b3827;}
+.ba-wrap .ba-mobile-dock .ba-card[aria-pressed=true] {border-color:var(--bv-aqua);box-shadow:inset 0 0 0 2px var(--bv-aqua);}
+.ba-wrap .ba-mobile-dock .ba-card.ba-unready {background:#2c302a;}
+.ba-wrap .ba-mobile-dock .ba-card.ba-unready .ba-price {background:#2c2d28;}
+.ba-wrap .ba-mobile-camera .ba-round,.ba-wrap .ba-site-preview,.ba-wrap .ba-mobile-dialog,.ba-wrap .ba-mobile-dialog .ba-console,.ba-wrap .ba-mobile-dialog-top {background:#292f29;border-color:#82907e;}
+.ba-wrap .ba-site-routes>span {background:#394338;}
+.ba-wrap .ba-stat.ba-energy svg,.ba-wrap .ba-atlas-jump {color:#c1dabc;}
+.ba-wrap .ba-stat.ba-life svg,.ba-wrap .ba-flank-hint {color:#ffc18b;}
+@media (hover:hover) and (pointer:fine) {
+ .ba-wrap :is(.ba-btn.ba-gold,.ba-next-card,.ba-btn[aria-pressed=true]):hover:not(:disabled) {filter:none;outline:1px solid #fffbec;outline-offset:1px;}
+}
+
+/* Campaign atlas: matte slate for the interface, terrain hues for identification.
+ * Orange shows the next move. Existing text, medals and lock states stay visible. */
+.ba-wrap {
+ --bv-void:#131d26;--bv-base:#192631;--bv-panel:#253642;
+ --bv-line:#6c8090;--bv-steel:#2a3a47;--bv-text:#f7f5ec;--bv-muted:#d3dee6;
+ --bv-aqua:#bbdce9;--bv-amber:#ff9a36;--bv-coral:#ffad85;
+ --ba-rule:#586e7d;--ba-seam:#324553;
+}
+.ba-wrap .ba-map0,.ba-wrap[data-map="0"] {--map-ink:#c5df9d;--map-rich:#415a32;--map-deep:#2c3b29;--map-rim:#8aa773;} /* Puente: valle */
+.ba-wrap .ba-map1,.ba-wrap[data-map="1"] {--map-ink:#ddf3ff;--map-rich:#49687e;--map-deep:#2e4259;--map-rim:#9cbed7;} /* Paso: hielo */
+.ba-wrap .ba-map2,.ba-wrap[data-map="2"] {--map-ink:#ffe2a4;--map-rich:#77552c;--map-deep:#4c3828;--map-rim:#c39a61;} /* Oasis: arena y bronce */
+.ba-wrap .ba-map3,.ba-wrap[data-map="3"] {--map-ink:#bcf2ed;--map-rich:#286267;--map-deep:#243f49;--map-rim:#74adb2;} /* Dique: marea */
+.ba-wrap .ba-map4,.ba-wrap[data-map="4"] {--map-ink:#ffc6bd;--map-rich:#743e44;--map-deep:#4d2834;--map-rim:#c5868a;} /* Fundición: hierro al rojo */
+.ba-wrap .ba-map5,.ba-wrap[data-map="5"] {--map-ink:#e4e2ff;--map-rich:#51476c;--map-deep:#35314f;--map-rim:#9b91ba;} /* Delta: acero al anochecer */
+.ba-wrap .ba-map6,.ba-wrap[data-map="6"] {--map-ink:#ffd0ac;--map-rich:#794b3c;--map-deep:#4c3437;--map-rim:#c3957b;} /* Cañón: roca rojiza */
+.ba-wrap .ba-map7,.ba-wrap[data-map="7"] {--map-ink:#ffdfc7;--map-rich:#6d5065;--map-deep:#41364f;--map-rim:#b496ad;} /* Aeródromo: cielo al alba */
+.ba-wrap .ba-map8,.ba-wrap[data-map="8"] {--map-ink:#d1e4ff;--map-rich:#35577e;--map-deep:#25374e;--map-rim:#8faed7;} /* Faro: azul marino */
+.ba-wrap .ba-map9,.ba-wrap[data-map="9"] {--map-ink:#e7dba9;--map-rich:#5d5840;--map-deep:#403e35;--map-rim:#afa17a;} /* Cuenca: terrazas de piedra */
+.ba-wrap .ba-game {border-color:var(--ba-rule);box-shadow:0 3px 10px #111b2580;}
+.ba-wrap .ba-head,.ba-wrap .ba-field-tabs .ba-btn {background:var(--bv-panel);border-color:var(--ba-rule);}
+.ba-wrap .ba-atlas,.ba-wrap :is(.ba-transfer,.ba-sound-note) {background:var(--bv-base);border-color:var(--ba-rule);}
+.ba-wrap .ba-atlas-intro {background:#223441;border-color:var(--ba-rule);box-shadow:inset 3px 0 #7c9bac;}
+.ba-wrap .ba-atlas-intro::before {opacity:.62;background:repeating-radial-gradient(circle at 94% 45%,#a1c8e030 0 1px,transparent 2px 22px);}
+.ba-wrap .ba-atlas-intro p,.ba-wrap :is(.ba-shield,.ba-brand span,.ba-atlas-kicker,.ba-atlas-jump,.ba-transfer summary) {color:var(--bv-muted);}
+.ba-wrap .ba-round,.ba-wrap .ba-shield {background:#273945;border-color:var(--bv-line);}
+.ba-wrap .ba-atlas-jump,.ba-wrap .ba-rim .ba-sector-view {border-color:var(--ba-rule);}
+.ba-wrap .ba-atlas-chapter:nth-child(n) {--bv-sector:#aabfcc;}
+.ba-wrap .ba-atlas-chapter ol {border-left-color:var(--ba-rule);}
+.ba-wrap .ba-atlas-chapter li::before {background:var(--ba-rule);}
+.ba-wrap :is(.ba-field-panel,.ba-upgrades,.ba-modal) {background:#24333f;border-color:var(--ba-rule);}
+.ba-wrap :is(.ba-variant,.ba-route-brief,.ba-relay-card,.ba-roster article,.ba-award-list li) {background:#263844;border-color:var(--ba-rule);}
+.ba-wrap :is(.ba-variant-locked,.ba-btn:disabled) {background:#1c2a34;color:var(--bv-muted);border-color:var(--ba-rule);}
+.ba-wrap .ba-btn[aria-pressed=true]:not(.ba-gold) {background:#304856;color:var(--bv-text);border-color:#a8c7d5;box-shadow:inset 0 -3px #a8c7d5;}
+.ba-wrap .ba-btn.ba-gold {background:var(--bv-amber);color:var(--field-orange-ink);border-color:#ffc18b;box-shadow:none;}
+.ba-wrap .ba-variant-lead {border-color:var(--bv-amber);}
+.ba-wrap .ba-roster article.ba-roster-picked,.ba-wrap .ba-award-list li[data-earned=true] {background:#2d414d;}
+.ba-wrap :is(.ba-mobile-credit .ba-benchmark a,.ba-credits a,.ba-credits,.ba-mobile-credit .ba-fine) {color:var(--bv-muted);}
+.ba-wrap .ba-benchmark {color:var(--bv-muted);border-color:var(--ba-rule);}
+/* Both choices and mission headings share the same map palette. The 1px inner
+ * stroke keeps the slightly heavier outlines without changing touch geometry. */
+.ba-wrap .ba-atlas :is(.ba-route-node,.ba-next-card) {
+ background:linear-gradient(111deg,var(--map-rich) 0%,var(--map-deep) 86%);
+ color:var(--bv-text);border-color:var(--map-rim);
+ box-shadow:inset 0 0 0 1px var(--map-rim);
+}
+.ba-wrap .ba-atlas :is(.ba-route-node,.ba-next-card) .ba-node {
+ background:var(--map-deep);color:var(--map-ink);border-color:var(--map-rim);
+}
+.ba-wrap .ba-atlas :is(.ba-route-node,.ba-next-card) :is(small,.ba-atlas-arrow) {color:var(--bv-text);}
+.ba-wrap .ba-atlas .ba-route-node.ba-route-locked {
+ background:linear-gradient(111deg,color-mix(in srgb,var(--map-rich) 48%,#1e2b36),#22313d 86%);
+ border-color:var(--ba-rule);box-shadow:inset 2px 0 var(--map-rim),inset 0 0 0 1px var(--ba-rule);
+}
+.ba-wrap .ba-atlas .ba-route-node.ba-route-locked :is(small,.ba-atlas-arrow) {color:var(--bv-muted);}
+.ba-wrap .ba-atlas :is(.ba-route-node.ba-route-next,.ba-next-card:not(.ba-basin-card)) {
+ border-color:var(--bv-amber);box-shadow:inset 3px 0 var(--bv-amber),inset 0 0 0 1px var(--bv-amber);
+}
+.ba-wrap .ba-atlas :is(.ba-route-node.ba-route-next,.ba-next-card:not(.ba-basin-card)) :is(small,.ba-atlas-arrow) {color:#ffe0b4;}
+.ba-wrap .ba-atlas .ba-next-card:not(.ba-basin-card) .ba-node {background:var(--bv-amber);color:var(--field-orange-ink);border-color:#ffc18b;}
+.ba-wrap .ba-atlas .ba-mission-banner {
+ background:repeating-linear-gradient(135deg,#ffffff07 0 1px,transparent 1px 11px),linear-gradient(114deg,var(--map-rich),var(--map-deep));
+ border-color:var(--map-rim);box-shadow:inset 3px 0 var(--map-rim);
+}
+.ba-wrap .ba-atlas .ba-mission-banner .ba-atlas-kicker {color:var(--map-ink);}
+/* In play, put the map tint at the top only. Terrain, tactical color signals,
+ * primary buttons and tower roles remain independent from the map theme. */
+.ba-wrap.ba-mobile-playing :is(.ba-hud,.ba-rim,.ba-mobile-wave) {background:#22303b;}
+.ba-wrap.ba-mobile-playing .ba-head {background:linear-gradient(105deg,var(--map-deep,#253642),#253642 84%);border-color:var(--ba-rule);}
+.ba-wrap.ba-mobile-playing .ba-brand span {color:var(--map-ink,var(--bv-muted));}
+.ba-wrap.ba-mobile-playing .ba-shield {color:var(--map-ink,var(--bv-muted));border-color:var(--map-rim,var(--bv-line));}
+.ba-wrap .ba-mobile-dock {background:#273945;}
+.ba-wrap .ba-mobile-dock .ba-card {background:#344653;--bv-unit:#99b2c1;box-shadow:inset 0 0 0 1px var(--bv-unit);}
+.ba-wrap .ba-mobile-dock .ba-card:is(.ba-mortar,.ba-rocket,.ba-comet) {background:#483322;--bv-unit:#ec9c5a;}
+.ba-wrap .ba-mobile-dock .ba-card:is(.ba-tesla,.ba-roster-toggle) {background:#3d3749;--bv-unit:#baa6d3;}
+.ba-wrap .ba-mobile-dock .ba-card.ba-unready {background:#303c45;}
+.ba-wrap .ba-mobile-dock .ba-card.ba-unready .ba-price {background:#29363e;color:var(--bv-muted);}
+.ba-wrap .ba-mobile-dock .ba-card[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--bv-aqua);}
+.ba-wrap .ba-mobile-camera .ba-round,.ba-wrap :is(.ba-site-preview,.ba-mobile-dialog,.ba-mobile-dialog .ba-console,.ba-mobile-dialog-top) {background:#293d49;border-color:var(--bv-line);}
+.ba-wrap .ba-site-routes>span {background:#314855;}
+.ba-wrap :is(.ba-site-price span,.ba-site-routes small,.ba-mobile-wave small,.ba-mobile-context>span,.ba-stat.ba-energy svg) {color:var(--bv-muted);}
+
+/* The fixed zoom/pace buttons overlay the lower-right corner of the full board. */
+.ba-wrap .ba-mobile-camera {align-items:center;gap:6px;}
+.ba-wrap .ba-mobile-camera .ba-round.ba-battle-pace {min-width:44px;font-size:13px;font-weight:800;border-radius:8px;}
+.ba-wrap .ba-mobile-camera .ba-round.ba-battle-pace:focus-visible {outline:2px solid #ffe3a0;outline-offset:-4px;}
+.ba-wrap .ba-quick-hero {display:grid;grid-template-columns:auto auto;align-content:center;justify-content:center;column-gap:4px;min-width:65px;background:#433954;color:#f9eaff;border-color:#ab94c4;}
+.ba-wrap .ba-quick-hero span {font-size:15px;line-height:1;}
+.ba-wrap .ba-quick-hero small {grid-column:1/-1;color:#f4dffb;font-size:10px;line-height:1.05;}
+.ba-wrap .ba-mobile-context.ba-context-hero-aim {background:#423451;border-radius:7px;padding-inline:7px 2px;}
+.ba-wrap .ba-mobile-context.ba-context-hero-aim>span {color:#f6e1ff;}
+.ba-wrap .ba-mobile-context.ba-context-hero-aim>span b {color:#fff6ff;}
+.ba-wrap .ba-mobile-context .ba-quick-hero[aria-pressed=true] {background:#edd4ff;color:#2b1e3b;border-color:#f5e0ff;}
+.ba-wrap .ba-mobile-dock .ba-card.ba-roster-toggle {background:linear-gradient(#ffe2a2,#efb34e);color:#2c1c0b;border-color:#fff1bf;box-shadow:inset 0 1px #fff6db,0 0 6px #fac06580;gap:3px;}
+.ba-wrap .ba-mobile-dock .ba-card.ba-roster-toggle strong {color:inherit;font-weight:850;letter-spacing:-.018em;}
+.ba-wrap .ba-mobile-dock .ba-card.ba-roster-toggle span {color:inherit;}
+.ba-wrap .ba-mobile-dock .ba-deck-switch {grid-template-columns:repeat(4,minmax(0,1fr)) minmax(46px,1.1fr);}
+.ba-wrap .ba-mobile-dock .ba-deck-extras {grid-template-columns:minmax(0,1.27fr) repeat(4,minmax(0,1fr)) minmax(44px,1fr);}
+@media(max-width:355px){.ba-wrap .ba-mobile-dock .ba-deck-extras {grid-template-columns:minmax(62px,1.34fr) repeat(4,minmax(0,1fr)) minmax(44px,1fr);}}
+/* Expanded atlas uses the same full-card palette as the earlier chapters. */
+.ba-wrap .ba-map10 {--map-ink:#bcf5e3;--map-rich:#286452;--map-deep:#244037;--map-rim:#6cbea7;} /* Jardines */
+.ba-wrap .ba-map11 {--map-ink:#d1f3f8;--map-rich:#346779;--map-deep:#263f50;--map-rim:#8dc2d1;} /* Salinas */
+.ba-wrap .ba-map12 {--map-ink:#ffcfb7;--map-rich:#74484b;--map-deep:#48303c;--map-rim:#d39983;} /* Minas */
+.ba-wrap .ba-map13 {--map-ink:#dcf6bb;--map-rich:#4e6237;--map-deep:#323f2a;--map-rim:#a6c480;} /* Bosque */
+.ba-wrap .ba-map14 {--map-ink:#ffdea1;--map-rich:#6f5933;--map-deep:#443a2e;--map-rim:#d3ae70;} /* Astillero */
+.ba-wrap .ba-map15 {--map-ink:#f1ddff;--map-rich:#614679;--map-deep:#3d304e;--map-rim:#bd9cd9;} /* Ciudadela */
+/* The special-missions archive is independent of the campaign picker. */
+.ba-wrap .ba-atlas-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ba-wrap .ba-atlas-tabs .ba-btn{min-height:44px}
+.ba-wrap .ba-atlas-tabs .ba-specials-tab{grid-column:1;grid-row:2;border-color:#b49e63}
+.ba-wrap .ba-atlas-tabs .ba-specials-tab[aria-pressed=true]{background:#4d4129;border-color:#f1ce83;color:#fff4ce}
+.ba-wrap .ba-specials-list{display:grid;gap:9px;margin:8px 0 0}
+.ba-wrap .ba-specials-list .ba-variant{margin:0}
+.ba-wrap .ba-specials-list .ba-convoy-card{background:linear-gradient(132deg,#3f3526,#2a382f);border-color:#aa9664}
+.ba-wrap .ba-specials-list .ba-btn{min-height:44px}
+.ba-wrap .ba-specials-list .ba-recovery-card{background:linear-gradient(135deg,#243c45,#25323c);border-color:#90bfca}
+.ba-wrap .ba-specials-list .ba-signal-card{background:linear-gradient(135deg,#382f49,#242e43);border-color:#b0a0c9}
+.ba-specials-list article p b{color:#fff2d6}
+.ba-wrap .ba-objective{--obj:#a8e1ec;--obj-edge:#6da6b5;margin:6px 8px;padding:8px;border:1px solid var(--obj-edge);border-radius:12px;background:#20343c;color:#edfaff}
+.ba-wrap .ba-objective-signal{--obj:#e2c9ff;--obj-edge:#a68cc1;background:#2d2b41}
+.ba-wrap .ba-objective-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:7px}
+.ba-wrap .ba-objective-head>div{display:grid;gap:2px;line-height:1.12}
+.ba-wrap .ba-objective-head small{font-size:9px;font-weight:800;letter-spacing:.12em;color:var(--obj)}
+.ba-wrap .ba-objective-head strong{font-size:13px}
+.ba-wrap .ba-objective-count,.ba-wrap .ba-objective-clock{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;padding:6px 7px;border:1px solid var(--obj-edge);border-radius:6px;color:var(--obj);white-space:nowrap}
+.ba-wrap .ba-objective-clock[data-urgent=true]{color:#ffd4c9;border-color:#dc8a72;background:#542c26}
+.ba-wrap .ba-objective p{margin:5px 0 6px;font-size:11px;line-height:1.35;color:#e1ebf0}
+.ba-wrap .ba-objective-sites{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.ba-wrap .ba-objective-sites .ba-btn{position:relative;display:grid;gap:2px;place-content:center;min-height:44px;text-align:center;font-size:11px;line-height:1.1;padding:4px;overflow:hidden;border-color:#627682;background:#1b2a34;color:#e0eaef}
+.ba-wrap .ba-objective-sites button span{font-size:10px;color:#c9d8df}
+.ba-wrap .ba-objective-sites button[data-state=ready],.ba-wrap .ba-objective-sites button[data-state=active]{border-color:var(--obj);background:#354e56;color:#fff}
+.ba-wrap .ba-objective-signal .ba-objective-sites button:is([data-state=ready],[data-state=active]){background:#4a3e64}
+.ba-wrap .ba-objective-sites button[data-state=done]{border-color:#a0d4ae;color:#caffd4;background:#284537}
+.ba-wrap .ba-objective-sites button[data-state=jammed]{border-color:#cf896c;color:#ffd2b9;background:#44332f}
+.ba-wrap .ba-objective-sites button[aria-disabled=true]{cursor:default}
+.ba-wrap .ba-objective-meter{position:absolute;bottom:0;left:0;height:3px;display:block;background:var(--obj)}
+.ba-wrap .ba-objective-hunt,.ba-wrap .ba-objective-reserve,.ba-wrap .ba-objective-blockade,.ba-wrap .ba-objective-combo,.ba-wrap .ba-objective-beacons{background:var(--obj-back);border-color:var(--obj-edge)}
+.ba-wrap :is(.ba-specials-list .ba-hunt-card,.ba-objective-hunt){--obj:#ffc4b0;--obj-edge:#bc756a;--obj-back:#442d32}
+.ba-wrap :is(.ba-specials-list .ba-reserve-card,.ba-objective-reserve){--obj:#ffe1a6;--obj-edge:#ba9460;--obj-back:#41382d}
+.ba-wrap :is(.ba-specials-list .ba-blockade-card,.ba-objective-blockade){--obj:#c3ffdc;--obj-edge:#7baa96;--obj-back:#273e3b}
+.ba-wrap :is(.ba-specials-list .ba-combo-card,.ba-objective-combo){--obj:#d8eaff;--obj-edge:#8fa4c9;--obj-back:#303751}
+.ba-wrap :is(.ba-specials-list .ba-beacons-card,.ba-objective-beacons){--obj:#e5ffad;--obj-edge:#91ab67;--obj-back:#2e3e30}
+.ba-wrap .ba-specials-list :is(.ba-hunt-card,.ba-reserve-card,.ba-blockade-card,.ba-combo-card,.ba-beacons-card){background:linear-gradient(135deg,var(--obj-back),#26343f);border-color:var(--obj-edge)}
+.ba-wrap .ba-objective-metrics{display:flex;gap:5px;flex-wrap:wrap}
+.ba-wrap .ba-objective-metrics>span{border-radius:7px;background:#16273399;border:1px solid var(--obj-edge);color:var(--obj);padding:5px 7px;font-size:11px;font-weight:700;line-height:1.18;font-variant-numeric:tabular-nums}
+
+/* Operación Cinco Cajas only. Preserve the earlier specials' controls. */
+.ba-wrap :is(.ba-specials-list .ba-five-crates-card,.ba-objective-five-crates){--obj:#ffe4ac;--obj-edge:#ae8f60;--obj-back:#3c342d}
+.ba-wrap .ba-objective-five-crates{background:var(--obj-back);border-color:var(--obj-edge)}
+.ba-wrap .ba-crate-sites{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ba-wrap .ba-crate-sites .ba-btn{min-height:51px;grid-template-columns:minmax(0,1fr);place-items:center;gap:2px;line-height:1.1;padding:3px 1px}
+.ba-wrap .ba-crate-sites .ba-btn strong{font-size:10px;overflow-wrap:anywhere}
+.ba-wrap .ba-crate-sites .ba-btn img{object-fit:contain;width:32px;height:22px}
+.ba-wrap .ba-crate-sites .ba-btn[data-state=done] img{opacity:.53}
+@media(min-width:420px){.ba-wrap .ba-crate-sites{grid-template-columns:repeat(5,minmax(0,1fr))}}
