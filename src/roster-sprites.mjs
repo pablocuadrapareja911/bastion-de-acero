@@ -1,5 +1,5 @@
 // Sprites horneados del laboratorio de arte (figuras originales de Bastión) para
-// la maniobra de demostración. Mismo convenio de proyección y direcciones que el
+// todas las misiones: campaña, especiales, enciclopedia y selector. Mismo convenio de proyección y direcciones que el
 // prototipo: celda de 80 px con ancla (40, 52.5), 8 direcciones, filas 0-7 para
 // movimiento y 8-15 para acción. El artillero usa sus atlas propios de 84 px,
 // 20 fotogramas, con la sonrisa y el balanceo pulidos.
