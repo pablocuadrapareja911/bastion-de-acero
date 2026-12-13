@@ -624,3 +624,7 @@
 .ba-logistics-ledger small{font-size:10px;color:#f3dfb6}
 .ba-logistics-scout-tip{display:block;color:#ffe6a9;margin-top:2px}
 .ba-logistics-upgrade{margin:3px 0;font-size:11px;color:#ffe6a9}
+.ba-modal .ba-bubble .ba-bubble-ghost{display:block;visibility:hidden}
+.ba-modal .ba-bubble .ba-bubble-live{position:absolute;inset:7px 10px 8px}
+
+@media (orientation:landscape) and (max-height:450px){.ba-mobile-preview .ba-rim>.ba-overlay.ba-leave-overlay,.ba-mobile-playing .ba-rim .ba-board>.ba-overlay.ba-leave-overlay{position:fixed;padding:8px 12px}}
