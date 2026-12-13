@@ -27,7 +27,7 @@ import combatSupplement from './audio/combat-supplement.mp3';
 import {Radio} from './radio.mjs';
 import {ART_MAP} from './showcase.mjs';
 import {CRATE_MAP,crateSites} from './five-crates.mjs';
-import {attachLabSound,unlockAudio as unlockLabAudio} from './sound-lab.mjs';
+import {attachLabSound} from './sound-lab.mjs';
 import {recordStorageText,upgradeStorageText,mergeRecords,betterRecord} from './persistence.mjs';
 import {artReady} from './miniatures.mjs';
 import {preloadSprites,towerAtlas,enemyAtlas,spriteDiag} from './roster-sprites.mjs';
@@ -177,10 +177,10 @@ export function App(){
  const config={speed,sel,placing,aim,target,screen,volume,inGame,radioAim,tractor,tractorRange,heroAim,boss,focusLane,intro:intro!==null};const settings=useRef(config);settings.current=config;
  function radio(){if(!audio.current){audio.current=new Radio(setSoundStatus,fieldBank,battleBank,combatSupplement);attachLabSound(audio.current);}return audio.current;}
  function sound(name:string){if(volume)radio().pulse(name);}
- function toggleSound(){if(volume){audio.current?.silence();void unlockLabAudio(false);setVolume(false);}else{const player=radio();void player.enable();void unlockLabAudio(true);player.pulse('tap');setVolume(true);}}
+ function toggleSound(){if(volume){audio.current?.silence();setVolume(false);}else{const player=radio();void player.enable();player.pulse('tap');setVolume(true);}}
  function activateAudio(e:React.MouseEvent<HTMLElement>){
   const control=(e.target as Element).closest('button');
-  if(saved.ready&&volume&&e.nativeEvent.isTrusted&&!document.hidden&&screen!=='pause'&&screen!=='rules'&&control&&!control.matches('.ba-sound-toggle,.ba-help-pause,.ba-mini-pause,.ba-close')){void radio().enable();void unlockLabAudio(true);}
+  if(saved.ready&&volume&&e.nativeEvent.isTrusted&&!document.hidden&&screen!=='pause'&&screen!=='rules'&&control&&!control.matches('.ba-sound-toggle,.ba-help-pause,.ba-mini-pause,.ba-close')){void radio().enable();}
  }
  function update(){refresh(x=>x+1);}
  function endAim(){setHeroAim(false);setHeroPoint(null);hover.current=null;setAim(null);setTarget(null);setRadioAim(false);}
@@ -227,7 +227,7 @@ export function App(){
   ]);
   if(status==='saved'){
    if(changes.upgrades)setSessionMeta(null);
-   if(!next.sound&&volume){audio.current?.silence();void unlockLabAudio(false);}
+   if(!next.sound&&volume)audio.current?.silence();
   }
   return status;
  }

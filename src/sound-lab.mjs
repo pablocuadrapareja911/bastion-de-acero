@@ -6,12 +6,14 @@ import {ART_MAP} from './showcase.mjs';
 const notes={crate:[330,495,660],battery:[260,510,820],med:[440,587,784],drill:[392,523,698],scrap:[270,380,305],ammo:[520,660,820],fuel:[212,310,470]};
 function makePalette(ac,out){
  const limiter=ac.createDynamicsCompressor();limiter.threshold.value=-10;limiter.ratio.value=4;
- const master=ac.createGain();master.gain.value=.63;limiter.connect(master);master.connect(out);
+ const master=ac.createGain();master.gain.value=.72;limiter.connect(master);master.connect(out);
+ const playing=new Set();
+ function track(node,...extra){playing.add(node);node.onended=()=>{playing.delete(node);node.disconnect();extra.forEach(x=>x.disconnect());};}
  let seed=9372;const noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
  const d=noise.getChannelData(0);for(let i=0;i<d.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;d[i]=(seed/2147483648)-1;}
  function env(t,d,v,attack=.008){const a=ac.createGain();a.gain.setValueAtTime(.0001,t);a.gain.exponentialRampToValueAtTime(v,t+attack);a.gain.exponentialRampToValueAtTime(.0001,t+d);a.connect(limiter);return a;}
- function tone(t,timbre,a,b,d,v){const o=ac.createOscillator(),g=env(t,d,v);o.type=timbre;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+d);o.connect(g);o.onended=()=>{o.disconnect();g.disconnect();};o.start(t);o.stop(t+d+.008);}
- function air(t,d,v,hz,type='bandpass'){const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=env(t,d,v,.004);src.buffer=noise;f.type=type;f.frequency.value=hz;f.Q.value=.65;src.connect(f);f.connect(g);src.onended=()=>{src.disconnect();f.disconnect();g.disconnect();};src.start(t,.07);src.stop(t+d+.008);}
+ function tone(t,timbre,a,b,d,v){const o=ac.createOscillator(),g=env(t,d,v);o.type=timbre;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+d);o.connect(g);track(o,g);o.start(t);o.stop(t+d+.008);}
+ function air(t,d,v,hz,type='bandpass'){const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=env(t,d,v,.004);src.buffer=noise;f.type=type;f.frequency.value=hz;f.Q.value=.65;src.connect(f);f.connect(g);track(src,f,g);src.start(t,.07);src.stop(t+d+.008);}
  function play(id,t=ac.currentTime+.006){
   if(notes[id]){notes[id].forEach((n,i)=>tone(t+i*.065,id==='battery'?'sine':'triangle',n,n*(id==='scrap'?.82:1.001),.17,.14));if(id==='scrap'||id==='ammo')air(t,.11,.16,2300);return;}
   if(id==='burst'){tone(t,'triangle',440,94,.115,.24);air(t,.086,.23,1700);}
@@ -35,26 +37,24 @@ function makePalette(ac,out){
    for(let i=0;i<3;i++)tone(t+.11+i*.055,'triangle',780-i*90,390,.085,.062);
   }
  }
- function mute(yes){const t=ac.currentTime;master.gain.cancelScheduledValues(t);master.gain.setTargetAtTime(yes?0:.63,t,.008);}
- return {play,mute};
+ function stop(){
+  const t=ac.currentTime;
+  master.gain.setTargetAtTime(0,t,.006);
+  for(const node of playing)try{node.stop(t+.025);}catch{}
+  setTimeout(()=>master.disconnect(),50);
+ }
+ return {play,stop};
 }
-let ac,palette,request=0;
-export async function unlockAudio(enabled){
- const seq=++request;if(!enabled){palette?.mute(true);return false;}
- try{const Constructor=globalThis.AudioContext||globalThis.webkitAudioContext;if(!Constructor)return false;
-  if(!ac){ac=new Constructor();palette=makePalette(ac,ac.destination);}
-  if(ac.state!=='running')await ac.resume();
-  if(seq!==request)return false;palette.mute(false);return ac.state==='running';
- }catch{return false;}
-}
-export function cue(key){if(ac?.state==='running')palette?.play(key);}
-export function quiet(value){palette?.mute(value);}
 
 // Traducción de los eventos de combate a las señales del laboratorio. Las
 // alertas grandes (oleada, victoria, fuga, poderes) siguen con el banco de siempre.
 const LAB_CUES={rapid:'burst',shot:'casing',rifle:'casing',infantry:'casing',shell:'boom',rocket:'boom',tankGun:'armorBeat',zap:'spark',teslaChain:'spark',crush:'boom',airFall:'fall',supplies:'crate',assemble:'tracks'};
 const LAB_IMPACTS={blastArmor:'boom',blastDirt:'boom',ricochet:'impact',dustHit:'impact',airHit:'impact'};
 export function attachLabSound(radio){
- radio.lab={map:LAB_CUES,impacts:LAB_IMPACTS,cue};
+ let palette;
+ radio.lab={map:LAB_CUES,impacts:LAB_IMPACTS,
+  cue(key){palette??=makePalette(radio.ctx,radio.effects);palette.play(key);},
+  stop(){palette?.stop();palette=null;},
+ };
  radio.labMap=ART_MAP;
 }

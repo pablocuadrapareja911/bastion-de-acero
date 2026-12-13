@@ -71,3 +71,12 @@ body {
     grid-template-columns: repeat(4, minmax(0, 1fr)) 56px;
   }
 }
+
+/* Give the actual model a clear field without widening the dossier column. */
+.standalone-frame .ba-book-plate[data-plate="enemy"] .ba-file-art {
+  width: min(100%, 112px);
+  margin-bottom: 4px;
+  border: 1px solid #9c9072;
+  border-radius: 8px;
+  background: radial-gradient(ellipse at 50% 42%, #f8f1dc, #c7bb9b);
+}
