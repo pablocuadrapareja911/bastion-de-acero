@@ -910,7 +910,15 @@ function fireTowers(s,dt){
  // Apply marks after all towers fire so pad iteration cannot change same-tick damage.
  let newMarks;
  for(let i=0;i<s.towers.length;i++){const t=s.towers[i];if(!t||t.kind===3)continue;const [x,y]=boardFor(s).pads[i],a=shotProfile(s,t,i);t.cool=Math.max(0,t.cool-dt/(a.boosted?RADIO.interval:1));let chosen=null,max=-Infinity;
- for(const e of s.enemies){if(e.hp<=0||e.y<5||!canHitType(t.kind,e.type)||Math.hypot(e.x-x,e.y-y)>a.range)continue;const remaining=e.d-s.paths[e.lane].length;let prio=remaining;
+ // Leave a band wider than double rounding error at the boundary.
+ // NaN and nonstandard ranges also use the original hypot comparison.
+ const r2=a.range*a.range,near=r2*(1-1e-12),far=r2*(1+1e-12);
+ const ordinaryRange=a.range>=1&&a.range<=1e6;
+ for(const e of s.enemies){if(e.hp<=0||e.y<5||!canHitType(t.kind,e.type))continue;
+ const dx=e.x-x,dy=e.y-y,d2=dx*dx+dy*dy;
+ if(ordinaryRange&&d2>far)continue;
+ if(!(ordinaryRange&&d2<near)&&Math.hypot(dx,dy)>a.range)continue;
+ const remaining=e.d-s.paths[e.lane].length;let prio=remaining;
  if(e.boarded!=null)prio+=8000;
  if(t.order===1)prio=isArmored(e.type)?2000+Number(e.type===3)*2000+remaining:remaining;
  if(t.order===2)prio=2000*s.enemies.reduce((n,v)=>n+Number(v!==e&&v.hp>0&&v.y>=5&&canHitType(t.kind,v.type)&&(v.x-e.x)**2+(v.y-e.y)**2<=(a.splash||(a.chain?CHAIN_RADIUS:44))**2),0)+remaining;
