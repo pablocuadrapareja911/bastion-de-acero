@@ -10,7 +10,7 @@ globalThis.Image=class{
 const {create,createRelay,createObjective,start,step,GUNNER,ALLIED_TANK}=await import('../src/engine.mjs');
 const {RECOVERY_MAP}=await import('../src/special-missions.mjs');
 const {ground,draw,archiveArt,badgeArt}=await import('../src/art.mjs');
-const {spritesReady,crateSpritesReady,spriteDiag}=await import('../src/roster-sprites.mjs');
+const {preloadSprites,spriteDiag}=await import('../src/roster-sprites.mjs');
 hooks.deregister();
 function canvas(){
  let draws=0;
@@ -19,13 +19,16 @@ function canvas(){
  return {context,draws:()=>draws};
 }
 const placed={lvl:1,branch:-1,order:0,cool:0,spend:0,builtInPrep:null,aim:-Math.PI/2,kills:0,damage:0};
-test('los sprites se cargan todos con el Image del navegador',async()=>{
- await Promise.all([spritesReady,crateSpritesReady()]);
+test('los sprites esperan a que se soliciten y reutilizan una sola carga',async()=>{
+ assert.deepEqual(spriteDiag.loaded,[]);
+ await Promise.all([preloadSprites(['guard']),preloadSprites(['guard'])]);
+ assert.deepEqual(spriteDiag.loaded,['guard']);
+ await preloadSprites();
  assert.equal(spriteDiag.failed.length,0);
  assert.ok(spriteDiag.loaded.length>=22,`cargados ${spriteDiag.loaded.length}`);
 });
 test('la campaña dibuja defensas y enemigos con los modelos nuevos',async()=>{
- await Promise.all([spritesReady,crateSpritesReady()]);
+ await preloadSprites();
  const s=create(0);
  s.towers[2]={kind:0,...placed};
  s.towers[4]={kind:GUNNER,...placed};
@@ -37,7 +40,7 @@ test('la campaña dibuja defensas y enemigos con los modelos nuevos',async()=>{
  assert.ok(draws()>=s.enemies.length,`drawImage ${draws()} con ${s.enemies.length} enemigos`);
 });
 test('una especial clásica y el relevo también dibujan con los modelos nuevos',async()=>{
- await Promise.all([spritesReady,crateSpritesReady()]);
+ await preloadSprites();
  const rec=createObjective(RECOVERY_MAP);
  assert.ok(rec.towers.some(Boolean),'torres precolocadas');
  const a=canvas();ground(a.context,rec);draw(a.context,{},rec,null,null,1);
@@ -48,7 +51,7 @@ test('una especial clásica y el relevo también dibujan con los modelos nuevos'
  assert.ok(b.draws()>0,'sprites en el relevo');
 });
 test('la enciclopedia y el selector usan los modelos nuevos en cada ficha',async()=>{
- await Promise.all([spritesReady,crateSpritesReady()]);
+ await preloadSprites();
  for(let i=0;i<7;i++){
   const p=canvas();archiveArt(p.context,'field',i);
   assert.ok(p.draws()>0,`ficha de defensa ${i}`);
