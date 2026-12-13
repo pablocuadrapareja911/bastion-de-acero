@@ -206,3 +206,21 @@ test('only a recent real enemy contact is played, once and independently of frie
  run.fieldClock=8;run.enemyAudio={at:7.5};radio.frame(run,620);assert.equal(radio.ctx.calls.length,2);
  run.enemyAudio={at:8};radio.frame(run,630);assert.deepEqual(radio.ctx.calls.slice(2),[[1,...combatMarks.enemyContact2]]);
 }));
+
+test('lab prioritizes a fresh heavy cue, suppresses duplicate impacts and stops when paused',()=>withMix(async radio=>{
+ radio.combat={};
+ const heard=[];let stopped=0;
+ radio.labMap=24;
+ radio.lab={map:{rocket:'boom',rapid:'burst',shot:'casing'},impacts:{blastArmor:'boom',dustHit:'impact'},cue:id=>heard.push(id),stop:()=>stopped++};
+ const fresh=(sound,impact=null)=>({sound,impact,life:.28,max:.3});
+ const stale={...fresh('rocket'),life:.02};
+ const fx=[fresh('rocket','blastArmor'),fresh('rapid','dustHit'),stale];
+ const s={map:24,phase:'wave',hp:12,shield:0,kills:0,fx,enemies:[]};
+ radio.frame(s,200);assert.deepEqual(heard,['boom']);
+ fx.push(fresh('shot','dustHit'));radio.frame(s,245);radio.frame(s,380);
+ assert.deepEqual(heard,['boom'],'discarded or stale events do not replay');
+ fx.push(fresh('shot','dustHit'));radio.frame(s,400);
+ assert.deepEqual(heard,['boom','casing','impact']);
+ const before=stopped;radio.silence();assert.equal(stopped,before+1);
+ await radio.enable();s.phase='prep';radio.frame(s,600);assert.equal(stopped,before+2);
+}));
