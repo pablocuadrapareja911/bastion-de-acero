@@ -5,7 +5,7 @@
 // 20 fotogramas, con la sonrisa y el balanceo pulidos.
 
 import spriteData from './roster-data.mjs';
-import crateData from './five-crates-sprites.mjs';
+import crateData from './five-crates-sprites.mjs?atlas-urls';
 const urls={...spriteData,...crateData};
 const images={};
 export const spriteDiag={loaded:[],failed:[],drawn:0};
@@ -17,8 +17,15 @@ function asset(id){
  const entry={img,done};images[id]=entry;
  img.src=urls[id];return entry;
 }
-export const spritesReady=Promise.all(Object.keys(spriteData).map(id=>asset(id).done));
-export const crateSpritesReady=()=>Promise.all(Object.keys(crateData).map(id=>asset(id).done));
+// Shared atlas indices for UI preloads. Draws still request an uncached atlas
+// on demand, so an unexpected enemy or reinforcement has the same fallback.
+const towers=['guard','mortar','tesla','barracks','idle','rocket','tank'];
+const enemies=['enemy','scout','armored','colossus','elite','wasp','shield','sparkcar'];
+export const towerAtlas=kind=>towers[kind];
+export const enemyAtlas=type=>enemies[type];
+export function preloadSprites(ids=Object.keys(urls)){
+ return Promise.all([...new Set(ids)].filter(id=>Object.hasOwn(urls,id)).map(id=>asset(id).done));
+}
 
 // Rumbo del lienzo a giro del modelo (misma corrección ortográfica que el laboratorio).
 const heading=a=>Math.atan2(Math.cos(a),Math.sin(a)/.54);
