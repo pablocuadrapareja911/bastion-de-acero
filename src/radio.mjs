@@ -48,7 +48,7 @@ export class Radio{
   }catch{this.on=false;this.report('unavailable');return Promise.resolve(false);}
  }
  silence(){
-  this.on=false;this.epoch++;this.pending=null;this.stopBed();
+  this.on=false;this.epoch++;this.pending=null;this.stopBed();this.lab?.stop();
   for(const handle of this.active)this.stopEffect(handle);
   if(this.master&&this.ctx?.state!=='closed')this.master.gain.setTargetAtTime(0,this.ctx.currentTime,.018);
   this.report('waiting');
@@ -203,10 +203,10 @@ export class Radio{
  }
  frame(s,now){
   if(!this.on||this.ctx.state!=='running')return;
-  if(this.run!==s){this.run=s;this.hp=s.hp;this.shield=s.shield;this.seenFx=new WeakSet();this.labSeen=new WeakSet();this.lastKill=s.kills;this.lastCue=0;this.lastHeavy=-Infinity;this.lastEnemy=-Infinity;this.heardEnemy=null;}
+  if(this.run!==s){this.lab?.stop();this.lastLab=-Infinity;this.run=s;this.hp=s.hp;this.shield=s.shield;this.seenFx=new WeakSet();this.labSeen=new WeakSet();this.lastKill=s.kills;this.lastCue=0;this.lastHeavy=-Infinity;this.lastEnemy=-Infinity;this.heardEnemy=null;}
   const active=s.phase==='wave';
   if(active||s.phase==='prep')this.startBed(active);else this.stopBed();
-  if(active)this.updateArmor(s.enemies);else this.stopArmor();
+  if(active)this.updateArmor(s.enemies);else{this.stopArmor();this.lab?.stop();}
   if(s.shield<this.shield)this.say('shield');this.shield=s.shield;
   if(s.hp<this.hp)this.say('leak');this.hp=s.hp;
   if(!active||!this.bank)return;
@@ -217,13 +217,20 @@ export class Radio{
   }
   // La maniobra de demostración suena con las señales del laboratorio de arte.
   if(this.lab&&s.map===this.labMap){
-   if(!this.labSeen)this.labSeen=new WeakSet();
-   for(const event of s.fx){
-    if(this.labSeen.has(event))continue;
-    const key=event.sound??event.type,cue=this.lab.map[key];
-    if(!cue)continue;
-    this.labSeen.add(event);this.lab.cue(cue);
-    if(event.impact&&this.lab.impacts[event.impact])this.lab.cue(this.lab.impacts[event.impact]);
+   let cue;
+   // Bounded cadence like the normal mix. Mark stale or excess events so a
+   // delayed frame cannot replay them. Prefer a heavy cue over light fire.
+   for(let i=s.fx.length-1;i>=0;i--){
+    const event=s.fx[i];if(this.labSeen.has(event))continue;
+    const key=event.sound??event.type, id=this.lab.map[key];if(!id)continue;
+    this.labSeen.add(event);
+    if(event.life<=event.max-.14)continue;
+    if(!cue||(!cue.heavy&&heavy.has(key)))cue={id,impact:this.lab.impacts[event.impact],heavy:heavy.has(key)};
+   }
+   if(cue&&now>=this.lastLab+115){
+    this.lastLab=now;
+    this.lab.cue(cue.id);
+    if(cue.impact&&cue.impact!==cue.id)this.lab.cue(cue.impact);
    }
    this.lastKill=s.kills;
    return;
