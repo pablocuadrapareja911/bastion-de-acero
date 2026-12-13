@@ -103,6 +103,11 @@ export const DOCTRINES=Object.freeze([
  [],[],[],[],
 ].map(row=>Object.freeze(row.map(Object.freeze))));
 export const EXPOSURE=Object.freeze({amp:.12,duration:2});
+// Prototipo privado: aviso de ataque enemigo. Solo Puente Verde, oleada 1.
+// El enemigo bloqueado gesticula durante el tramo final de su recarga: el golpe
+// llega a la hora de siempre, y congelarlo durante el aviso corta la acometida.
+export const ATTACK_WINDUP=.55;
+export const attackCue=s=>s.map===0&&s.wave===1&&!s.special&&!s.contract&&!s.siege&&!s.hard&&!s.casual&&!s.practice&&!s.relay;
 export const SLOW_LIMIT=.70;
 export const FIELD_SPEED=.20;
 export const MORTAR_EDGE=.83;
@@ -845,7 +850,7 @@ function rallyBarracks(s,i){const t=s.towers[i];if(t?.kind===3)t.squad=squadPrev
 export function squadActors(s){return s.towers.flatMap(t=>t?.squad?.filter(g=>g.hp>0).map(g=>({...g,max:squadProfile(t).hp}))??[]);}
 function matchBarracks(s,dt){
  if(!s.towers.some(t=>t?.kind===3)){
-  for(const e of s.enemies)if(e.blocked)e.blocked=false;
+  for(const e of s.enemies){if(e.blocked)e.blocked=false;if(e.windup>0)e.windup=0;}
   return;
  }
  const seen=new Set();
@@ -861,12 +866,14 @@ function matchBarracks(s,dt){
      if(seen.has(foe.id)||foe.lane!==g.lane||foe.d<g.d-17||foe.d>g.d+7)continue;
      if(!e||foe.d>e.d)e=foe;
     }
-    if(e){g.enemy=e.id;g.enemyCool=.38;g.cool=0;}
+    if(e){g.enemy=e.id;g.enemyCool=.38;g.cool=0;if(e.windup>0)e.windup=0;}
    }
    if(e){seen.add(e.id);e.blocked=true;}
   }
   if(t.squad.every(g=>g.hp>0&&g.enemy!==null))award(s,'line');
  }
+ // Un aviso solo vive mientras el enemigo sigue bloqueado por el soldado que lo anunció.
+ for(const e of s.enemies)if(!e.blocked&&e.windup>0)e.windup=0;
 }
 function fireBarracks(s,dt){
  for(const [i,t] of s.towers.entries()){
@@ -877,11 +884,19 @@ function fireBarracks(s,dt){
    const e=s.enemies.find(e=>e.id===g.enemy&&e.hp>0);if(!e){g.enemy=null;continue;}
    g.cool-=dt;g.enemyCool-=dt;
    if(g.cool<=0){g.cool=a.baseInterval*(a.boosted?RADIO.interval:1);towerLine(s,3,'attack');fx(s,'shot',{x:g.x,y:g.y-13,ex:e.x,ey:e.y-7,life:.11,color:TOWERS[3].color,sound:'infantry',impact:lightImpact(e.type)});damage(s,e,enemyHit(a,e.type),t);}
-   if(e.hp>0&&g.enemyCool<=0&&e.freeze<=0){g.enemyCool=.68;g.hp=Math.max(0,g.hp-([13,10,27,55,24,0,21,12][e.type]??16));
+   const strike=()=>{g.enemyCool=.68;g.hp=Math.max(0,g.hp-([13,10,27,55,24,0,21,12][e.type]??16));
     // Read-only audio signal, separate from visuals and damage. Newest clash wins if hits coincide.
     s.enemyAudio={at:s.fieldClock};
-    if(g.hp===0){g.ready=p.respawn;g.enemy=null;e.blocked=false;fx(s,'crack',{x:g.x,y:g.y,r:17,life:.37,color:'#b0d7bb'});}
-   }
+    if(g.hp===0){g.ready=p.respawn;g.enemy=null;e.blocked=false;fx(s,'crack',{x:g.x,y:g.y,r:17,life:.37,color:'#b0d7bb'});}};
+   if(e.hp>0&&attackCue(s)){
+    if(e.freeze>0){
+     if(e.windup>0){e.windup=0;g.enemyCool=.68;} // Congelar durante el aviso corta la acometida.
+     if(g.enemyCool<ATTACK_WINDUP)g.enemyCool=ATTACK_WINDUP; // Tras una congelación el golpe siempre vuelve a anunciarse.
+    }else{
+     if(g.enemyCool>0&&g.enemyCool<=ATTACK_WINDUP)e.windup=g.enemyCool;
+     if(g.enemyCool<=0){if(e.windup>0)e.windup=0;strike();}
+    }
+   }else if(e.hp>0&&g.enemyCool<=0&&e.freeze<=0)strike();
   }
  }
 }
