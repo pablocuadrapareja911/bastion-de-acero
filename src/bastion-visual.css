@@ -597,6 +597,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 /* The fixed zoom/pace buttons overlay the lower-right corner of the full board. */
 .ba-wrap .ba-mobile-camera {align-items:center;gap:6px;}
 .ba-wrap .ba-mobile-camera .ba-round.ba-battle-pace {min-width:44px;font-size:13px;font-weight:800;border-radius:8px;}
+.ba-wrap .ba-mobile-camera .ba-round.ba-battle-pace[data-slow] {display:grid;place-content:center;gap:2px;background:#354936;color:#fff2b8;border-color:#dbca82;}
+.ba-wrap .ba-mobile-camera .ba-round.ba-battle-pace small {font-size:10px;line-height:1;}
 .ba-wrap .ba-mobile-camera .ba-round.ba-battle-pace:focus-visible {outline:2px solid #ffe3a0;outline-offset:-4px;}
 .ba-wrap .ba-quick-hero {display:grid;grid-template-columns:auto auto;align-content:center;justify-content:center;column-gap:4px;min-width:65px;background:#433954;color:#f9eaff;border-color:#ab94c4;}
 .ba-wrap .ba-quick-hero span {font-size:15px;line-height:1;}
