@@ -22,9 +22,10 @@ const CRATE_ENEMY=['enemy','scout','armored','colossus','elite','wasp','shield',
 function enemySprite(c,e,quiet){
  const u=quiet||e.freeze>0||e.mapHold>0||e.windup>0?.23:((e.d??0)/52+e.id*.17)%1;
  const action=e.blocked||e.type===7&&e.burstAt!==undefined;
- return drawUnit(c,CRATE_ENEMY[e.type],action?'action':'move',u,angleRow(e.a),0,e.type===5?-14:0,[1.16,1.04,1.04,1.12,1.04,1.18,1.05,1.12][e.type]);
+ return drawUnit(c,CRATE_ENEMY[e.type],action?'action':'move',u,angleRow(e.a),0,e.type===5?-14:0,[1.16,1.04,1.07,1.14,1.08,1.18,1.09,1.14][e.type]);
 }
 const ART_TOWER={0:'guard',1:'mortar',2:'tesla',3:'barracks',5:'rocket',6:'tank'};
+const DEFENSE_SCALE=[1.07,1.09,1.12,1.05,1,1.08,1.10];
 function towerSprite(c,t,i,time,kick,simTime,quiet){
  const row=angleRow(t.aim);
  if(t.kind===GUNNER){
@@ -45,7 +46,7 @@ function towerSprite(c,t,i,time,kick,simTime,quiet){
  const id=ART_TOWER[t.kind];if(!id)return false;
  const u=actionU(t,time,kick,1.4);
  const idle=t.kind===6?0:(time*.93+i*.17)%1;
- return drawUnit(c,id,u==null?'move':'action',u??idle,row,0,0);
+ return drawUnit(c,id,u==null?'move':'action',u??idle,row,0,0,DEFENSE_SCALE[t.kind]);
 }
 // Explosión de la pasada de arte: destello, onda, esquirlas y humo que sube.
 function boom(c,f,a,p,quiet,pressure){
@@ -261,6 +262,29 @@ function scoutCar(c,a){c.save();c.scale(Math.cos(a)<-.1?-1:1,1);c.rotate(Math.si
  for(let i=0;i<2;i++)for(const x of [start[i],back[i]]){el(c,x,i===0?-7:-4,5.7,6.2,'#3b4650',INK,1.9);el(c,x,i===0?-7:-4,2.6,3.3,'#959c94','#414d57',.75);}
  poly(c,[[-19,-10],[-18,-19],[-4,-24],[7,-20],[20,-18],[22,-11],[14,-8],[-16,-7]],gr(c,-24,-8,'#fed483','#ba6b46','#a75d48'),INK,2.1);poly(c,[[-12,-16],[-11,-24],[-3,-28],[4,-24],[6,-17]],'#724634',INK,1.55);poly(c,[[-9,-22],[-3,-25],[2,-22],[4,-18],[-8,-18]],'#628b94','#294456',1.05);line(c,[[8,-17],[16,-16]],'#f3c685',1.2);for(const x of [15,19])el(c,x,-12,2.4,2.3,'#ffe1a7','#9c5f3f',.9);line(c,[[-15,-20],[-17,-31]],'#3e5553',1.15);el(c,-17,-31,1.7,1.7,'#ed9461');line(c,[[6,-18],[9,-21],[12,-18],[15,-21]],'#ffedb2',2);c.restore();}
 // Distinct shapes as well as colours, shared by the field and the enemy dossier.
+// Cold enamel only on friendly miniatures. Distinct bases make silhouettes
+// easier to read even when the colors of the role and terrain are similar.
+function defensePlinth(c,type){
+ const rx=[15,18,15,21,15,15,23][type],ry=[5,6,5,8,5,5,7][type];
+ if(type===3||type===6)rr(c,-rx,2-ry,rx*2,ry*2,3,'#173247','#9cd0e6',1.5);
+ else if(type===2)poly(c,[[-rx,1],[-rx*.58,1-ry],[rx*.58,1-ry],[rx,1],[rx*.58,1+ry],[-rx*.58,1+ry]],'#263957','#a9c8ed',1.55);
+ else el(c,0,1,rx,ry,'#173247','#a6daf2',1.65);
+}
+function defenseEnamel(c,type){
+ // A pair of little rivets on the front edge of the plinth; no labels over units.
+ const rx=[15,18,15,21,15,15,23][type],ry=[5,6,5,8,5,5,7][type], tone=['#9ee4ff','#ffd698','#d8c7ff','#b6eedc','#9ee4ff','#ffd698','#b6eedc'][type];
+ for(const sign of [-1,1])el(c,sign*rx*.59,ry*.76+1,2,1.3,tone,'#152b40',1);
+}
+// Industrial shadows behind the armour; only the miniature itself changes.
+// Separate mounted enemies from friendly blue stands without extra labels.
+function hostileFootprint(c,type){
+ const r=[15,20,22,28,22,15,24,17][type];
+ if(type===2||type===3||type===4||type===6){
+  const h=type===3?8:6;
+  rr(c,-r,2-h,r*2,h*2,4,'#352728ad');
+  for(const side of [-1,1])rr(c,side*r*.64-3,2+h*.32,6,3,1,'#6d3b32ac');
+ }else shadow(c,0,0,r,type===5?6:7);
+}
 function enemyInsignia(c,type,x,y,scale=1){
  const colors=['#ffb5a1','#b7f5e6','#f3e7ce','#ffe7a1','#ffe080','#ffe2a4','#a8f5dd','#ffa68e'];
  const ink=colors[type];c.save();c.translate(x,y);c.scale(scale,scale);
@@ -347,15 +371,16 @@ export function draw(c,g,s,selected,placing,time,hover=null,aim=null,hint=null,q
  if(heroAim&&patrol&&hover){line(c,[patrol,[hover.x,hover.y]],'#fff0ff8c',1.6);el(c,hover.x,hover.y,17,12,'#513b512a','#ffdbfd',2);}
  if(hero?.target){const {x,y}=hero.target;line(c,[patrol,[x,y]],'#edd9ffbb',2);el(c,x,y,15,10,'#513b5190','#ffdbfd',2.2);}
  for(const g of squadActors(s)){c.save();c.translate(g.x,g.y);shadow(c,0,0,11,6);
-  if(!drawUnit(c,'patrol',g.enemy!==null?'action':'move',quiet?.2:(time*.9+g.x*.013)%1,4,0,0,.75)){c.scale(.59,.59);soldier(c,false,g.enemy!==null&&!quiet?time:0);rr(c,4,-18,11,15,3,'#91dbad','#1d534a',2);}
+  el(c,0,1,7.5,3.5,'#183951','#a5d8f2',1.45);
+  if(!drawUnit(c,'patrol',g.enemy!==null?'action':'move',quiet?.2:(time*.9+g.x*.013)%1,4,0,0,.82)){c.scale(.59,.59);soldier(c,false,g.enemy!==null&&!quiet?time:0);rr(c,4,-18,11,15,3,'#91dbad','#1d534a',2);}
   c.restore();if(g.hp<g.max){rr(c,g.x-9,g.y-27,18,3,1,'#1b352f');rr(c,g.x-9,g.y-27,18*g.hp/g.max,3,1,'#a8f3b1');}}
  m.pads.forEach(([x,y],i)=>pad(c,x,y,selected===i,!!s.towers[i],time,(m.tips??[[3,5],[3,4,7],[2,3,5]][s.map]).includes(i),s.map===1));const actors=s.towers.flatMap((t,i)=>t?[{x:m.pads[i][0],y:m.pads[i][1],t,i}]:[]).concat(s.enemies.map(e=>({x:e.x,y:e.y,e})),patrol?[{x:patrol[0],y:patrol[1],hero}]:[],[{x:m.baseX??239,y:H-(m.baseX!=null?38:27)}]).sort((a,b)=>a.y-b.y);
  const recoil=[];if(!quiet)for(const f of s.fx){if(f.pad!=null&&['shot','shell','zap'].includes(f.type))recoil[f.pad]=Math.max(recoil[f.pad]||0,f.life/f.max);}
  const spacing=smallVehicleSpacing(s.enemies);
  const escorts=s.enemies.filter(e=>e.type===ESCUDERO&&e.hp>0&&e.freeze<=0);
- const bars=[],effects=[],scouts=[],windups=[];for(const {x,y,t,e,i,hero:h} of actors){if(h){c.save();c.translate(x,y);shadow(c,0,0,22,9);const walk=(h.to!==null||h.target)&&!quiet?time:0,hs=heroSpec(h);heroModel(c,hs,h.to===null?h.aim:h.to===0?PI:0,walk,h.level);c.restore();continue;}if(t){c.save();c.translate(x,y);shadow(c,1,1,22,10);const kick=recoil[i]||0;if(t.kind!==GUNNER)c.translate(-Math.cos(t.aim)*kick*2,-Math.sin(t.aim)*kick*2);
+ const bars=[],effects=[],scouts=[],windups=[];for(const {x,y,t,e,i,hero:h} of actors){if(h){c.save();c.translate(x,y);shadow(c,0,0,22,9);const walk=(h.to!==null||h.target)&&!quiet?time:0,hs=heroSpec(h);heroModel(c,hs,h.to===null?h.aim:h.to===0?PI:0,walk,h.level);c.restore();continue;}if(t){c.save();c.translate(x,y);shadow(c,1,1,22,10);defensePlinth(c,t.kind);const kick=recoil[i]||0;if(t.kind!==GUNNER)c.translate(-Math.cos(t.aim)*kick*2,-Math.sin(t.aim)*kick*2);
  if(towerSprite(c,t,i,time,kick,s.fieldClock,quiet)){if(t.lvl>1){poly(c,[[8,-8],[22,-8],[23,2],[15,8],[7,3]],'#263c57','#ffe099',1.6);star(c,15,-1,4.8,'#ffdc83');}}
- else machine(c,t.kind,time,t.lvl,t.aim);if(t.copper){el(c,-15,-2,6.4,5.3,'#483343','#ffd09a',1.7);line(c,[[-18,-1],[-15,-5],[-15,-1],[-12,-3]],'#ffdda5',1.3);}c.restore();continue;}if(!e){base(c,x,y,time,s.shield);continue;}if(y<6)continue;const blend=spacing.get(e.id)||0,stagger=lightStagger(e,H,blend); const dx=-Math.sin(e.a)*stagger,dy=Math.cos(e.a)*stagger;const scout=scoutSignal(e);if(scout)scouts.push({x:x+dx*blend,y:y+dy*blend,a:e.a,scout});c.save();c.translate(x+dx,y+dy);const winding=e.windup>0;if(winding)windups.push(e);const gait=e.type===0&&e.freeze<=0&&!quiet&&!winding?time+e.id:0;shadow(c,0,0,[15,20,23,28,24,15,25,18][e.type],e.type===3?10:7);c.translate(0,quiet||e.freeze>0||e.mapHold>0||e.windup>0?0:Math.sin(time*(e.type===0?13:18)+e.id)*(e.type===0?1.7:.65));if(winding&&!quiet){const p=1-e.windup/ATTACK_WINDUP,lean=.08+.26*Math.min(1,p*1.6);c.rotate(-lean*(Math.cos(e.a)<0?-1:1));c.translate(0,-2.4*Math.sin(p*PI));}if(e.type>0&&s.enemies.length<=18&&e.freeze<=0&&!quiet&&e.y>18&&Math.sin(time*17+e.id)>.10){const a=e.a;for(let i=0;i<3;i++){const q=12+i*5;el(c,-Math.cos(a)*q+Math.sin(a)*i,-Math.sin(a)*q,i+2,i+1,['#d9b27d77','#e8fff488','#f1d39a8a','#d1ece488','#edd0958a','#c3dac888','#e7a8768a','#e8e9ad82','#d6f6eb83'][m.biome??s.map]);}}if(m.rampage&&e.type===3&&e.hp<=e.max/2){el(c,0,1,31,9,'#fe8a4b60','#ffd187',2.1);if(!quiet)for(const v of [-1,1])el(c,v*(23+4*Math.sin(time*14)),5,5,2.3,'#ffd59a');}const effect=e.freeze>0?'freeze':e.mapHold>0?'held':e.slowTime>0||e.tacticSlow>0?'slow':null;if(effect){const colors=effect==='freeze'?['#89eaff57','#a6f2ff']:effect==='held'?['#94ffcf50','#9df5df']:['#c9afff48','#d9c3ff'];el(c,0,1,e.type===3?27:17,e.type===3?10:8,colors[0],colors[1],2);effects.push({x:Math.max(L+10,Math.min(L+W-10,x)),y:Math.min(H-10,y+9),effect});}if(e.exposed>0){const r=e.type===3?28:19;for(const d of [-1,1])line(c,[[d*(r+1),-12],[d*(r+7),-7],[d*(r+1),-2]],'#18352e',5);for(const d of [-1,1])line(c,[[d*(r+1),-12],[d*(r+7),-7],[d*(r+1),-2]],'#b6ffd3',2.6);}if(enemySprite(c,e,quiet)){}
+ else machine(c,t.kind,time,t.lvl,t.aim);defenseEnamel(c,t.kind);if(t.copper){el(c,-15,-2,6.4,5.3,'#483343','#ffd09a',1.7);line(c,[[-18,-1],[-15,-5],[-15,-1],[-12,-3]],'#ffdda5',1.3);}c.restore();continue;}if(!e){base(c,x,y,time,s.shield);continue;}if(y<6)continue;const blend=spacing.get(e.id)||0,stagger=lightStagger(e,H,blend); const dx=-Math.sin(e.a)*stagger,dy=Math.cos(e.a)*stagger;const scout=scoutSignal(e);if(scout)scouts.push({x:x+dx*blend,y:y+dy*blend,a:e.a,scout});c.save();c.translate(x+dx,y+dy);const winding=e.windup>0;if(winding)windups.push(e);const gait=e.type===0&&e.freeze<=0&&!quiet&&!winding?time+e.id:0;hostileFootprint(c,e.type);c.translate(0,quiet||e.freeze>0||e.mapHold>0||e.windup>0?0:Math.sin(time*(e.type===0?13:18)+e.id)*(e.type===0?1.7:.65));if(winding&&!quiet){const p=1-e.windup/ATTACK_WINDUP,lean=.08+.26*Math.min(1,p*1.6);c.rotate(-lean*(Math.cos(e.a)<0?-1:1));c.translate(0,-2.4*Math.sin(p*PI));}if(e.type>0&&s.enemies.length<=18&&e.freeze<=0&&!quiet&&e.y>18&&Math.sin(time*17+e.id)>.10){const a=e.a;for(let i=0;i<3;i++){const q=12+i*5;el(c,-Math.cos(a)*q+Math.sin(a)*i,-Math.sin(a)*q,i+2,i+1,['#d9b27d77','#e8fff488','#f1d39a8a','#d1ece488','#edd0958a','#c3dac888','#e7a8768a','#e8e9ad82','#d6f6eb83'][m.biome??s.map]);}}if(m.rampage&&e.type===3&&e.hp<=e.max/2){el(c,0,1,31,9,'#fe8a4b60','#ffd187',2.1);if(!quiet)for(const v of [-1,1])el(c,v*(23+4*Math.sin(time*14)),5,5,2.3,'#ffd59a');}const effect=e.freeze>0?'freeze':e.mapHold>0?'held':e.slowTime>0||e.tacticSlow>0?'slow':null;if(effect){const colors=effect==='freeze'?['#89eaff57','#a6f2ff']:effect==='held'?['#94ffcf50','#9df5df']:['#c9afff48','#d9c3ff'];el(c,0,1,e.type===3?27:17,e.type===3?10:8,colors[0],colors[1],2);effects.push({x:Math.max(L+10,Math.min(L+W-10,x)),y:Math.min(H-10,y+9),effect});}if(e.exposed>0){const r=e.type===3?28:19;for(const d of [-1,1])line(c,[[d*(r+1),-12],[d*(r+7),-7],[d*(r+1),-2]],'#18352e',5);for(const d of [-1,1])line(c,[[d*(r+1),-12],[d*(r+7),-7],[d*(r+1),-2]],'#b6ffd3',2.6);}if(enemySprite(c,e,quiet)){}
  else if(e.type===0){c.save();c.scale(1.07,1.08);soldier(c,true,gait);c.restore();}else if(isFlying(e.type)){c.translate(0,-13);wasp(c,e.a,quiet?0:time+e.id);}else tank(c,e.type,e.a);if(e.type===ESCUDERO&&e.freeze<=0){el(c,0,1,29,12,'#9fe9e530','#9fe9e5',1.8);}if(escortProtection(e,escorts)){el(c,0,1,15,7,'#9fe9e532','#9fe9e5a0',1.3);}if(e.type===CENTELLA&&e.burstAt!==undefined&&s.last-e.burstAt<2.45){line(c,[[-15,1],[-9,-4],[14,-4],[18,1]],'#ffddb2',2.8);}if(e.flash>0){el(c,-3,-14,e.type===0?8:12,e.type===0?6:8,'#ffecab5a');if(!quiet){line(c,[[-8,-17],[-14,-22]],'#fff7d7',1.6);line(c,[[6,-13],[12,-11]],'#ffd17d',1.6);}}if(e.hp<e.max||e.type>=2)bars.push({e,x:x+dx*blend,y:y+dy*blend});c.restore();}
  if(s.objective?.id==='hunt'){
   const boss=s.enemies.find(e=>e.type===3&&e.hp>0&&e.y>15);
@@ -500,7 +525,7 @@ function convoyTruck(c,time,flash){
  el(c,0,4,2.6,2.2,Math.sin(time*9)>0?'#ffd76a':'#b9893d','#6d5a2c',1);
  if(flash>0)el(c,0,-6,17,12,'#ffecab5a');
 }
-export function badgeArt(c,kind){c.clearRect(0,0,72,63);c.save();c.translate(36,54);if(kind<7){const id=kind===GUNNER?null:ART_TOWER[kind];if(!(id?drawUnit(c,id,'move',.35,angleRow(-.26),0,-7,.9):drawGunner(c,'idle',.3,7,0,-7,.98)))machine(c,kind,1,1,-.26);}else if(kind===7){for(let i=0;i<4;i++)line(c,[[-25+i*5,-37+i*4],[4,-18+i*3]],i%2?'#ffdf78':'#ff883b',6-i);el(c,10,-17,13,12,gr(c,-32,-2,'#fff3a0','#ff9a46','#e95444'),INK,2);star(c,9,-18,9,'#fff2ab');}else{el(c,0,-19,19,16,'#7ce7ff4f','#98eaff',2.4);for(let j=0;j<6;j++){const a=j*TAU/6;line(c,[[0,-19],[Math.cos(a)*15,-19+Math.sin(a)*15]],'#d0faff',2.8);}el(c,0,-19,5,5,'#f5ffff');}c.restore();}
+export function badgeArt(c,kind){c.clearRect(0,0,72,63);c.save();c.translate(36,54);if(kind<7){const id=kind===GUNNER?null:ART_TOWER[kind];c.save();c.translate(0,-3);defensePlinth(c,kind);c.restore();if(!(id?drawUnit(c,id,'move',.35,angleRow(-.26),0,-7,.9):drawGunner(c,'idle',.3,7,0,-7,.98)))machine(c,kind,1,1,-.26);c.save();c.translate(0,-3);defenseEnamel(c,kind);c.restore();}else if(kind===7){for(let i=0;i<4;i++)line(c,[[-25+i*5,-37+i*4],[4,-18+i*3]],i%2?'#ffdf78':'#ff883b',6-i);el(c,10,-17,13,12,gr(c,-32,-2,'#fff3a0','#ff9a46','#e95444'),INK,2);star(c,9,-18,9,'#fff2ab');}else{el(c,0,-19,19,16,'#7ce7ff4f','#98eaff',2.4);for(let j=0;j<6;j++){const a=j*TAU/6;line(c,[[0,-19],[Math.cos(a)*15,-19+Math.sin(a)*15]],'#d0faff',2.8);}el(c,0,-19,5,5,'#f5ffff');}c.restore();}
 
 function wasp(c,a,t){
  c.save();c.rotate(a-Math.PI/2);const sweep=quietRotor(t);
@@ -512,7 +537,7 @@ function wasp(c,a,t){
 const quietRotor=t=>t?t*32:.42;
 export function archiveArt(c,group,i){
  c.clearRect(0,0,72,63);c.save();c.translate(36,49);
- if(group==='field'){const id=i===GUNNER?null:ART_TOWER[i];if(!(id?drawUnit(c,id,'move',.35,angleRow(-.26),0,-13,.55):drawGunner(c,'idle',.3,angleRow(-.26),0,-13,.55)))machine(c,i,1,1,-.26);}
+ if(group==='field'){const id=i===GUNNER?null:ART_TOWER[i];c.save();c.translate(0,-3);defensePlinth(c,i);c.restore();if(!(id?drawUnit(c,id,'move',.35,angleRow(-.26),0,-7,.94):drawGunner(c,'idle',.3,angleRow(-.26),0,-7,.88)))machine(c,i,1,1,-.26);c.save();c.translate(0,-3);defenseEnamel(c,i);c.restore();}
  else if(group==='enemy'){const y=i===5?1:i===7?-14:-8;if(!drawUnit(c,CRATE_ENEMY[i],'move',.35,angleRow(-.25),0,y,i===3?.94:1.04)){c.save();c.translate(0,-6);c.scale(.84,.84);if(i===0)soldier(c,true);else if(i===5)wasp(c,-.25,0);else tank(c,i,-.25);c.restore();}enemyInsignia(c,i,-28,4,.88);}
  else{const hs=heroSpec({id:i});c.scale(1.07,1.07);heroModel(c,hs,-.20,0);}
  c.restore();
@@ -532,4 +557,4 @@ function heroModel(c,h,aim,walk,level=null){
  rr(c,-13,-42,26,10,3,h.color,arm,1.6);
  if(level){c.fillStyle='#282134';c.font='bold 9px system-ui';c.textAlign='center';c.fillText(String(level),0,-34);}
  else star(c,0,-37,3.1,'#fff4b2');
-}
+ }
