@@ -16,9 +16,9 @@ test('la caché conserva el atlas en todas las poses, al solapar unidades y con 
  await page.route('**/sprite-test-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">'}));
  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/sprite-test-fixture`);
  const {runs,combat,cacheDraws,atlasDraws}=await page.evaluate(async()=>{
-  const [{drawUnit,spritesReady,crateSpritesReady}, {default:roster},{default:crate}]=await Promise.all([
+  const [{drawUnit,preloadSprites,spritesReady,crateSpritesReady}, {default:roster},{default:crate}]=await Promise.all([
    import('/src/roster-sprites.mjs'),import('/src/roster-data.mjs'),import('/src/five-crates-sprites.mjs')
-  ]);await Promise.all([spritesReady,crateSpritesReady()]);
+  ]);if(preloadSprites)await preloadSprites();else await Promise.all([spritesReady,crateSpritesReady()]);
   const ids=Object.keys({...roster,...crate}).filter(id=>!['idle','burst','crate'].includes(id));
   const canvases=[];
   function canvas(w,h,res,scale){const node=document.createElement('canvas');node.width=w*res;node.height=h*res;const c=node.getContext('2d',{alpha:false});c.setTransform(res*scale,0,0,res*scale,0,0);return c;}
