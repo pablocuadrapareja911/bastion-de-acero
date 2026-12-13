@@ -532,4 +532,4 @@ function heroModel(c,h,aim,walk,level=null){
  rr(c,-13,-42,26,10,3,h.color,arm,1.6);
  if(level){c.fillStyle='#282134';c.font='bold 9px system-ui';c.textAlign='center';c.fillText(String(level),0,-34);}
  else star(c,0,-37,3.1,'#fff4b2');
-                                              }
+}
