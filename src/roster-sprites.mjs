@@ -24,10 +24,40 @@ export const crateSpritesReady=()=>Promise.all(Object.keys(crateData).map(id=>as
 const heading=a=>Math.atan2(Math.cos(a),Math.sin(a)/.54);
 export const angleRow=a=>((Math.round(heading(a)*4/Math.PI)%8)+8)%8;
 
+// Cache only cells actually drawn; preserve the atlas fallback on other
+// canvases. Cells retain the original source dimensions, alpha and colours.
+const spriteCells=new Map();
+// A FIFO bound caps canvas pixel storage to 6.25 MiB (256 × 80² × 4).
+const spriteCellLimit=256;
+function cachedCell(c,id,img,i,j){
+ const owner=c.canvas?.ownerDocument;
+ if(!owner||!Number.isInteger(j)||i<0||j<0||img.naturalWidth<(i+1)*80||img.naturalHeight<(j+1)*80)return null;
+ const key=`${id}:${j*8+i}`;
+ if(!spriteCells.has(key)){
+  const node=owner.createElement('canvas');node.width=node.height=80;
+  const tile=node.getContext('2d');
+  if(tile)tile.drawImage(img,i*80,j*80,80,80,0,0,80,80);
+  if(spriteCells.size>=spriteCellLimit){
+   const oldest=spriteCells.keys().next().value,old=spriteCells.get(oldest);
+   if(old)old.width=old.height=0;
+   spriteCells.delete(oldest);
+  }
+  spriteCells.set(key,tile?node:null);
+ }
+ return spriteCells.get(key);
+}
+
 export function drawUnit(c,id,clip,u,row,x,y,scale=1){
  const a=asset(id);if(!a.img?.complete||!a.img.naturalWidth)return false;
  const i=Math.min(7,Math.max(0,Math.floor(u*8))),j=(clip==='action'?8:0)+row;
- c.drawImage(a.img,i*80,j*80,80,80,x-40*scale,y-52.5*scale,80*scale,80*scale);
+ const m=c.getTransform?.();
+ const left=x-40*scale,top=y-52.5*scale,extent=80*scale;
+ const pixelExact=m&&m.b===0&&m.c===0&&m.a>0&&m.d>0&&
+  Number.isInteger(left*m.a+m.e)&&Number.isInteger(top*m.d+m.f)&&
+  Number.isInteger(extent*m.a)&&Number.isInteger(extent*m.d);
+ const cell=pixelExact&&cachedCell(c,id,a.img,i,j);
+ if(cell)c.drawImage(cell,left,top,extent,extent);
+ else c.drawImage(a.img,i*80,j*80,80,80,left,top,extent,extent);
  spriteDiag.drawn++;return true;
 }
 export function drawGunner(c,clip,u,row,x,y,scale=1){
