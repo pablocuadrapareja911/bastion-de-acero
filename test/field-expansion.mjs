@@ -21,7 +21,8 @@ test('three heroes deploy, move to an arbitrary point, level from damage, use di
 });
 
 test('three soldiers stop three individual ground enemies, a fourth passes, and flying units and a Colossus are never tied down',()=>{
- const s=create();assert(build(s,3,3));assert.equal(s.dialogue.text,TOWER_LINES[3].build);assert.equal(s.towers[3].squad.length,3);
+ const s=create();s.wave=2; // Fuera del prototipo de aviso de ataque (Puente Verde, oleada 1): cadencia original.
+ assert(build(s,3,3));assert.equal(s.dialogue.text,TOWER_LINES[3].build);assert.equal(s.towers[3].squad.length,3);
  const squad=squadPreview(s,3);assert.deepEqual(s.towers[3].squad.map(g=>g.d),squad.map(g=>g.d));
  enter(s);const a=squad[0].d-5,b=squad[1].d-5,c=squad[2].d-5;
  s.enemies=[dummy(s,1,a),dummy(s,2,b),dummy(s,3,c),dummy(s,4,c-25),dummy(s,5,b,5),dummy(s,6,b,3)];
@@ -32,7 +33,8 @@ test('three soldiers stop three individual ground enemies, a fourth passes, and 
 });
 
 test('dead soldiers release their enemies and return after the advertised time',()=>{
- const s=create();assert(build(s,3,3));enter(s);const g=s.towers[3].squad[0];const tank=dummy(s,1,g.d-4,2);s.enemies=[tank];run(s,1);
+ const s=create();s.wave=2; // Fuera del prototipo de aviso de ataque: cadencia original.
+ assert(build(s,3,3));enter(s);const g=s.towers[3].squad[0];const tank=dummy(s,1,g.d-4,2);s.enemies=[tank];run(s,1);
  assert.equal(g.enemy,tank.id);g.hp=1;run(s,35);assert.equal(g.hp,0);assert(!tank.blocked);s.enemies=[];run(s,6*60+1);assert.equal(g.hp,75);
 });
 
