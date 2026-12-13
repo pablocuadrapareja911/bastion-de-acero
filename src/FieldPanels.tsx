@@ -1,10 +1,11 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {archiveArt} from './art.mjs';
+import {spritesReady,crateSpritesReady} from './roster-sprites.mjs';
 import {TOWERS,EN,GUNNER,ROCKET,ALLIED_TANK,enemyCounter,create} from './engine.mjs';
 import {HEROES,ACHIEVEMENTS} from './field.mjs';
 export function FieldArt({group,entry}:{group:string;entry:number|string}){
  const ref=useRef<HTMLCanvasElement>(null);
- useEffect(()=>{const c=ref.current?.getContext('2d');if(c){c.setTransform(2,0,0,2,0,0);archiveArt(c,group,entry);}},[group,entry]);
+ useEffect(()=>{let live=true;const paint=()=>{const c=ref.current?.getContext('2d');if(c){c.setTransform(2,0,0,2,0,0);archiveArt(c,group,entry);}};paint();Promise.all([spritesReady,crateSpritesReady()]).then(()=>{if(live)paint();});return()=>{live=false};},[group,entry]);
  return <canvas key={`${group}:${entry}`} className="ba-file-art" ref={ref} width={144} height={126} aria-hidden="true"/>;
 }
 const refMission=create();
