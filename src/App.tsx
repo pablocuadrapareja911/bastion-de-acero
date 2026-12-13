@@ -26,11 +26,11 @@ import battleBank from './audio/battle-bank.mp3';
 import combatSupplement from './audio/combat-supplement.mp3';
 import {Radio} from './radio.mjs';
 import {ART_MAP} from './showcase.mjs';
-import {CRATE_MAP} from './five-crates.mjs';
+import {CRATE_MAP,crateSites} from './five-crates.mjs';
 import {attachLabSound,unlockAudio as unlockLabAudio} from './sound-lab.mjs';
 import {recordStorageText,upgradeStorageText,mergeRecords,betterRecord} from './persistence.mjs';
 import {artReady} from './miniatures.mjs';
-import {spritesReady,crateSpritesReady,spriteDiag} from './roster-sprites.mjs';
+import {preloadSprites,towerAtlas,enemyAtlas,spriteDiag} from './roster-sprites.mjs';
 import {groundReady} from './ground-textures.mjs';
 import {campaignProgress, missionVariants, replayLock, resultKey, siegeRule, wonRecord, campaignPoints, missionPointGain} from './campaign.mjs';
 import {TREES,nodeById,unlocked,totalSpent} from './upgrades.mjs';
@@ -40,7 +40,15 @@ import {HEROES,HERO_XP,heroSpec,recordAwards,ACHIEVEMENTS} from './field.mjs';
 import {CampaignSelector,symbols} from './CampaignSelector';
 
 function Icon({name}:{name:string}){const p:Record<string,string>={heart:'M12 20S2.5 14.6 2.5 8.9c0-5 6.2-6.1 9.5-2.1 3.4-4 9.5-2.9 9.5 2.1C21.5 14.6 12 20 12 20Z',coin:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M12 7v10 M8.8 9.4h6.3 M9 14.6h6.3',bolt:'m13 2-9 12h7l-1 8 10-12h-7l1-8Z',sound:'M3 9h4l5-4v14l-5-4H3Z M16 8a5 5 0 0 1 0 8 M19 5a9 9 0 0 1 0 14',mute:'M3 9h4l5-4v14l-5-4H3Z M16 9l5 6 M21 9l-5 6',pause:'M9 5v14 M15 5v14',play:'m8 4 12 8-12 8Z',close:'m6 6 12 12 M18 6 6 18',crest:'m12 2 8 4v6c0 5-4 8-8 10-4-2-8-5-8-10V6Z M12 7v9 M8 11h8',book:'M12 6c-4-3-8-3-10-2v14c3-1 7 0 10 2 3-2 7-3 10-2V4c-2-1-6-1-10 2Zm0 0v14',back:'m13 5-7 7 7 7 M6 12h13'};return <svg aria-hidden="true" viewBox="0 0 24 24" fill={['heart','bolt','play'].includes(name)?'currentColor':'none'} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={p[name]||p.crest}/></svg>;}
-function Art({kind}:{kind:number}){const node=useRef<HTMLCanvasElement>(null);useEffect(()=>{let live=true;const paint=()=>{const c=node.current?.getContext('2d');if(c){c.setTransform(2,0,0,2,0,0);badgeArt(c,kind);}};paint();Promise.all([spritesReady,crateSpritesReady()]).then(()=>{if(live)paint();});return()=>{live=false};},[kind]);return <canvas ref={node} width={144} height={126} aria-hidden="true" className="ba-art"/>;}
+function missionSpriteIds(s:ReturnType<typeof create>){
+ const ids=['guard','mortar','tesla','barracks','patrol'];
+ forecast(s).forEach(lane=>lane.forEach((count,type)=>{if(count)ids.push(enemyAtlas(type));}));
+ s.towers.forEach(t=>{if(t){ids.push(towerAtlas(t.kind));if(t.kind===GUNNER)ids.push('burst');}});
+ if(s.map===ART_MAP)ids.push('crate');
+ if(s.map===CRATE_MAP)ids.push(...crateSites.map(site=>site.kind));
+ return ids;
+}
+function Art({kind}:{kind:number}){const node=useRef<HTMLCanvasElement>(null);useEffect(()=>{let live=true;const paint=()=>{const c=node.current?.getContext('2d');if(c){c.setTransform(2,0,0,2,0,0);badgeArt(c,kind);}};paint();if(towerAtlas(kind))preloadSprites([towerAtlas(kind),...(kind===GUNNER?['burst']:[])]).then(()=>{if(live)paint();});return()=>{live=false};},[kind]);return <canvas ref={node} width={144} height={126} aria-hidden="true" className="ba-art"/>;}
 const kinds=['guard','mortar','tesla','barracks','gunner','rocket','allied-tank','comet','pulse'];
 const short=['Antiaérea','Área','Ralentiza','Bloqueo','Grupos','Coraza','Movilidad','Daño','Congela'];
 const deck=[...TOWERS,...POWER],towerCount=TOWERS.length;
@@ -150,6 +158,7 @@ export function App(){
  function update(){refresh(x=>x+1);}
  function endAim(){setHeroAim(false);setHeroPoint(null);hover.current=null;setAim(null);setTarget(null);setRadioAim(false);}
  function putRun(next:ReturnType<typeof create>,play:boolean){
+   if(play)void preloadSprites(missionSpriteIds(next));
    model.current=next;setFocusLane(null);setBoss(false);setIntro(null);setFieldPanel(null);setMobilePanel(null);
    setInfo(false);setScreen(play?'play':'cover');setSel(null);setPlacing(null);endAim();setSpeed(1);setTractor(null);setTankFrom(null);setDeckPage('base');setNotice('');setSellCheck(false);update();sound('build');
  }
@@ -236,8 +245,8 @@ export function App(){
   window.addEventListener('blur',onHide);document.addEventListener('visibilitychange',visibility);
   return ()=>{document.removeEventListener('visibilitychange',visibility);window.removeEventListener('blur',onHide);};
  },[]);
- useEffect(()=>{const cv=board.current;if(!cv)return;const ctx=cv.getContext('2d',{alpha:false});if(!ctx)return;const scale=Math.min(2,window.devicePixelRatio||1);cv.width=W*scale;cv.height=H*scale;ctx.setTransform(scale,0,0,scale,-worldLeft*scale,0);const bg=document.createElement('canvas');bg.width=W*2;bg.height=H*2;const b=bg.getContext('2d')!;b.setTransform(2,0,0,2,-worldLeft*2,0);ground(b,s);const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');let cancelled=false,r=0,next=0,acc=0,prev=performance.now(),clock=1,lastDraw='',lastRender=0;
-  Promise.all([artReady,groundReady,spritesReady,crateSpritesReady()]).then(()=>{if(!cancelled){ground(b,s);lastDraw='';cv.setAttribute('data-sprites',spriteDiag.loaded.length+'/'+spriteDiag.failed.join('+'));}});
+ useEffect(()=>{const cv=board.current;if(!inGame||!cv)return;const ctx=cv.getContext('2d',{alpha:false});if(!ctx)return;const scale=Math.min(2,window.devicePixelRatio||1);cv.width=W*scale;cv.height=H*scale;ctx.setTransform(scale,0,0,scale,-worldLeft*scale,0);const bg=document.createElement('canvas');bg.width=W*2;bg.height=H*2;const b=bg.getContext('2d')!;b.setTransform(2,0,0,2,-worldLeft*2,0);ground(b,s);const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');let cancelled=false,r=0,next=0,acc=0,prev=performance.now(),clock=1,lastDraw='',lastRender=0;
+  Promise.all([artReady,groundReady,preloadSprites(missionSpriteIds(s))]).then(()=>{if(!cancelled){ground(b,s);lastDraw='';cv.setAttribute('data-sprites',spriteDiag.loaded.length+'/'+spriteDiag.failed.join('+'));}});
   const tick=(now:number)=>{const cfg=settings.current,m=model.current,dt=Math.min(.06,(now-prev)/1000);prev=now;const active=cfg.screen==='play'&&!cfg.boss&&!cfg.intro&&!document.hidden;const was=m.phase;
    if(active){clock+=dt;acc+=dt*(m.phase==='wave'?(cfg.aim===null&&!cfg.radioAim&&!cfg.heroAim?cfg.speed:.5):1);while(acc>=1/60){step(m,1/60);acc-=1/60;}if(cfg.volume)audio.current?.frame(m,now);if(m.phase!==was){if(m.phase==='won'||m.phase==='lost'){setMobilePanel(null);setScreen(m.phase);endAim();audio.current?.say(m.phase);}else if(was==='wave'){setMobilePanel(null);prepSnapshot.current=structuredClone(m);setFocusLane(null);endAim();setNotice('');audio.current?.say('clear');if((m.reward as any)?.phase)audio.current?.say('phase');}update();}else if(now>next){next=now+100;update();}}
    if(cfg.screen==='cover') {r=requestAnimationFrame(tick);return;}
@@ -248,7 +257,8 @@ export function App(){
     const cueAt=winding.length?`${((winding[0].x-worldLeft)/W).toFixed(3)},${(winding[0].y/H).toFixed(3)}`:'';if(cv.dataset.cueAt!==cueAt)cv.dataset.cueAt=cueAt;
    }
    r=requestAnimationFrame(tick);
-  };r=requestAnimationFrame(tick);return ()=>{cancelled=true;cancelAnimationFrame(r);};},[map,s.fork,s.boardProfile,W,H,worldLeft]);
+  };r=requestAnimationFrame(tick);return ()=>{cancelled=true;cancelAnimationFrame(r);};},[inGame,map,s.fork,s.boardProfile,W,H,worldLeft]);
+ useEffect(()=>{if(inGame)void preloadSprites(missionSpriteIds(s));},[inGame,s,s.wave]);
  function selectCard(i:number){if(screen!=='play'||isMovingTank)return;setHeroAim(false);setHeroPoint(null);setRadioAim(false);setNotice('');setSellCheck(false);if(i<towerCount){if(!towerAllowed(s,i))return;endAim();setPlacing(i);if(t)setSel(null);sound('tap');}else {if(!powersAllowed(s)){setNotice('Los poderes están desactivados en esta misión.');return;}if(s.phase!=='wave'||s.energy<powerCost(s,i-towerCount)){sound('error');setNotice(s.phase!=='wave'?'Los poderes se usan durante la oleada.':'Te falta energía para este poder.');return;}hover.current=null;setAim(aim===i-towerCount?null:i-towerCount);setTarget(null);setSel(null);setPlacing(null);sound('tap');}}
  function slot(i:number){if(screen!=='play'||aim!==null||heroAim)return;if(tractor){pickTractor(i);return;}if(tankFrom!==null){finishTankMove(i);return;}if(radioAim){if(s.towers[i])beam(i);return;}setNotice('');setSellCheck(false);if(s.towers[i]){const open=sel!==i;setSel(open?i:null);setPlacing(null);sound('tap');if(open)setMobilePanel('tower');return;}if(sel===i){setSel(null);return;}setSel(i);sound('tap');}
  function focusTractor(selector:string,scroll=false){requestAnimationFrame(()=>{const control=document.querySelector<HTMLElement>(selector);control?.focus({preventScroll:true});if(scroll)control?.scrollIntoView({block:'nearest'});});}
