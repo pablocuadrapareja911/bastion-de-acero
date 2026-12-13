@@ -18,3 +18,39 @@ body {
 .ba-transfer-preferences input { flex: 0 0 auto; width: 18px; height: 18px; }
 .ba-transfer p[role="alert"] { color: #ffc4ac; }
 .ba-transfer p[role="status"] { color: #ecf3ce; }
+
+/* Use the portrait viewport without reducing or cropping the arena. */
+@media (max-width: 510px) and (orientation: portrait) {
+  .standalone-frame { padding-inline: max(2px, env(safe-area-inset-left)) max(2px, env(safe-area-inset-right)); }
+  .standalone-frame .ba-mobile-playing { padding-inline: 2px; padding-block: env(safe-area-inset-top) 0; }
+  .standalone-frame .ba-mobile-playing .ba-rim[data-ba-wide] { width: 100%; }
+  .standalone-frame .ba-mobile-playing .ba-mobile-dock { padding-bottom: max(7px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 510px) and (orientation: portrait) and (min-height: 850px) {
+  .standalone-frame .ba-mobile-playing .ba-game:has(.ba-mobile-dock .ba-deck) {
+    display: flex; flex-direction: column;
+    min-height: calc(100vh - env(safe-area-inset-top));
+    min-height: calc(100dvh - env(safe-area-inset-top));
+  }
+  .standalone-frame .ba-mobile-playing .ba-game > * { flex-shrink: 0; }
+  .standalone-frame .ba-mobile-playing .ba-mobile-dock:has(.ba-deck) {
+    flex: 1 0 auto; display: flex; flex-direction: column; gap: 5px;
+  }
+  .standalone-frame .ba-mobile-playing .ba-mobile-context > span,
+  .standalone-frame .ba-mobile-playing .ba-mobile-context .ba-btn { font-size: clamp(11px, 3.2vw, 14px); }
+  .standalone-frame .ba-mobile-playing .ba-mobile-context .ba-btn { min-height: 46px; }
+  .standalone-frame .ba-mobile-playing .ba-mobile-dock .ba-deck {
+    flex: 1 0 auto; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(58px, 1fr);
+    gap: 5px; max-height: 236px;
+  }
+  .standalone-frame .ba-mobile-playing .ba-mobile-dock .ba-card {
+    justify-content: center; min-height: 58px; padding: 4px 2px 5px; border-radius: 7px;
+  }
+  .standalone-frame .ba-mobile-playing .ba-mobile-dock .ba-card .ba-art { width: 48px; height: 42px; margin: 0; }
+  .standalone-frame .ba-mobile-playing .ba-mobile-dock .ba-card strong { font-size: clamp(11px, 3.25vw, 14px); white-space: normal; }
+  .standalone-frame .ba-mobile-playing .ba-mobile-dock .ba-card .ba-price { font-size: 11px; top: 3px; right: 3px; }
+  .standalone-frame .ba-mobile-playing .ba-mobile-dock .ba-roster-toggle span { font-size: 24px; }
+}
+@media (min-width: 375px) and (max-width: 510px) and (orientation: portrait) and (max-height: 849px) {
+  .standalone-frame .ba-mobile-playing .ba-mobile-dock .ba-card strong { font-size: 10px; }
+}

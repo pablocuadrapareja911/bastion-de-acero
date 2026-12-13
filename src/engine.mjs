@@ -921,6 +921,7 @@ function fireTowers(s,dt){
  t.cool=a.baseInterval; const kind=t.kind;towerLine(s,kind,'attack');const ex=chosen.x,ey=chosen.y;const d=e=>enemyHit(a,e.type,e.exposed>0);
  if(kind===0){fx(s,'shot',{pad:i,x,y:y-18,ex,ey:ey-5,life:.12,color:'#ffe5a2',sound:t.lvl===2?(t.branch===0?'rifle':'rapid'):'shot',impact:lightImpact(chosen.type)});damage(s,chosen,d(chosen),t);}
  if(kind===GUNNER){
+  t.gunnerShotAt=s.fieldClock;
   const group=[chosen,...s.enemies.filter(e=>e!==chosen&&e.hp>0&&e.y>=5&&!isFlying(e.type)&&Math.hypot(e.x-x,e.y-y)<=a.range&&Math.hypot(e.x-ex,e.y-ey)<=29).sort((u,v)=>Number(isArmored(u.type))-Number(isArmored(v.type))||Math.hypot(u.x-ex,u.y-ey)-Math.hypot(v.x-ex,v.y-ey)||u.id-v.id).slice(0,a.burst-1)];
   group.forEach((e,j)=>{fx(s,'shot',{pad:i,x,y:y-19,ex:e.x,ey:e.y-5,life:.12,color:j?'#ffd391':'#fff1ad',sound:j?'silent':'rapid',impact:!j?lightImpact(e.type):undefined});damage(s,e,d(e)*(j?.70:1),t);});
  }
@@ -978,4 +979,4 @@ export function step(s,dt){s.fieldClock+=dt;if(s.phase==='prep')updateHeroTravel
   return; // Running out of incoming enemies is not an objective win.
  }
  const convoyBusy=!!s.convoy&&(s.convoy.pending||s.convoy.trucks.length>0);if(s.enemies.length===0&&s.cue===s.queue.length&&!convoyBusy){const clean=s.leaks===s.roundLeaks;if(clean)s.cleanWaves++;if(s.convoy&&!s.practice&&s.wave===limit(s)){s.phase=s.convoy.arrived>=2?'won':'lost';if(s.phase==='won')fx(s,'surge',{x:boardFor(s).baseX??239,y:boardHeight(s)-(boardFor(s).baseX!=null?48:40),r:73,life:.85,color:'#b4f4b3'});}else if(s.practice||s.wave===limit(s)){s.phase='won';fx(s,'surge',{x:boardFor(s).baseX??239,y:boardHeight(s)-(boardFor(s).baseX!=null?48:40),r:73,life:.85,color:'#b4f4b3'});}else {const base=29+s.wave*3+mf.waveCash,ledger=s.supplyLog?waveEarnings(s,base):null;s.cash+=base+(ledger?.bonus??0);s.energy=Math.min(100,s.energy+8);const material=materialAfter(s.wave);s.materials[material]++;s.reward={wave:s.wave,clean,material,...(ledger?{ledger}:{}),...(isAssault(s)&&s.holdBanner?{held:true}:{})};if(s.siege&&s.wave===siegePhaseLength(s.map)){s.cash+=SIEGE_PHASE_BONUS;s.materials.brass++;s.reward.phase=2;fx(s,'surge',{x:boardFor(s).baseX??239,y:boardHeight(s)-(boardFor(s).baseX!=null?48:40),r:61,life:.8,color:'#ffe9a8'});}s.reserve=false;s.combo=null;s.radio=null;s.wave++;s.phase='prep';for(const t of s.towers)if(t?.squad){const p=squadProfile(t);t.squad.forEach(g=>{g.enemy=null;g.hp=p.hp;g.ready=0;});}if(s.hero){const h=s.hero;if(h.id)h.abilityCool=0;if(h.to!==null)h.lane=h.to;h.to=null;h.travel=0;h.lock=0;h.cool=0;}}}
-}
+                          }
