@@ -37,8 +37,11 @@ async function guardedPage(t) {
 
 test('campaña: Puente Verde juega con los modelos nuevos, incluido el Ametrallador', {timeout: 150_000}, async t => {
   const {page, external, errors} = await guardedPage(t);
-  await page.goto(url);
+  const atlasRequests=[];
+  page.on('request', req => {if(/\/(?:roster-|burst-|idle-|scout-|colossus-)/.test(req.url()))atlasRequests.push(req.url());});
+  await page.goto(url, {waitUntil:'networkidle'});
   await page.getByRole('heading', {name: 'Bastión de Acero'}).waitFor();
+  assert.deepEqual(atlasRequests, [], 'The cover does not fetch combat atlases');
   await page.getByRole('button', {name: /01 Puente Verde/}).click();
   await page.locator('#ba-variant-Normal button').click();
   await page.getByRole('button', {name: 'Saltar la historia'}).click();
@@ -50,10 +53,10 @@ test('campaña: Puente Verde juega con los modelos nuevos, incluido el Ametralla
   await page.getByRole('button', {name: /^Ametrallador ·/}).click();
   await page.getByRole('button', {name: /^Construir ·/}).click();
   assert.ok(await page.getByRole('button', {name: 'Puesto 4: Ametrallador', exact: true}).isVisible());
-  await page.waitForFunction(() => {
-    const n = Number(document.querySelector('canvas.ba-world')?.dataset.sprites?.split('/')[0] ?? 0);
-    return n >= 22;
-  }, undefined, {timeout: 15_000});
+  await page.waitForFunction(() => /^\d+\/$/.test(document.querySelector('canvas.ba-world')?.dataset.sprites ?? ''));
+  assert.ok(atlasRequests.some(url => url.includes('/roster-guard-map-')));
+  assert.ok(atlasRequests.some(url => url.includes('/idle-')));
+  assert.ok(!atlasRequests.some(url => url.includes('/colossus-')), 'Do not fetch the Colossus before it is needed');
   const dump = name => page.evaluate(() => document.querySelector('canvas.ba-world').toDataURL('image/png').split(',')[1])
     .then(data => writeFile(resolve(evidence, name), Buffer.from(data, 'base64')));
   if (evidence) await dump('campania-preparacion-raw.png');
@@ -107,4 +110,21 @@ test('enciclopedia: las fichas de defensas y enemigos usan los modelos nuevos', 
   if (evidence) await plate.screenshot({path: resolve(evidence, 'enciclopedia-blindado.png')});
   assert.deepEqual(external, [], 'No remote resources in the encyclopedia');
   assert.deepEqual(errors, [], 'No console errors in the encyclopedia');
+});
+
+test('el atlas de Coloso emitido por la compilación conserva los bytes originales', {timeout: 30_000}, async t => {
+  const {page, external, errors} = await guardedPage(t);
+  await page.goto(url);
+  await page.getByRole('button', {name: 'Enciclopedia'}).click();
+  await page.getByRole('button', {name: 'Enemigos'}).click();
+  for (let i = 0; i < 2; i++) await page.getByRole('button', {name: 'Página siguiente'}).click();
+  await page.getByRole('button', {name: 'Página siguiente'}).click();
+  await page.getByRole('heading', {name: 'Coloso'}).waitFor();
+  const asset = await page.waitForFunction(() => performance.getEntriesByType('resource').find(r => /\/colossus-[^/]+\.webp$/.test(r.name))?.name);
+  const image = await page.request.get(await asset.jsonValue());
+  assert.equal(image.status(), 200);
+  const {default: source} = await import('../src/five-crates-sprites.mjs');
+  assert.deepEqual(await image.body(), Buffer.from(source.colossus.split(',')[1], 'base64'));
+  assert.deepEqual(external, []);
+  assert.deepEqual(errors, []);
 });
