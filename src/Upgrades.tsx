@@ -11,7 +11,7 @@ type Props={
  onClose:()=>void;
  storage:string;
 };
-const focusables='button:not(:disabled),a[href],[tabindex]:not([tabindex="-1"])';
+const focusables='button:not(:disabled),a[href],summary,[tabindex]:not([tabindex="-1"])';
 // Original vector icons for glyphs missing in hosted Chromium fonts (t1 '⌖', b3 '⛨').
 const VECTOR_ICONS:Record<string,React.ReactNode>={
  t1:<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>,
@@ -19,7 +19,9 @@ const VECTOR_ICONS:Record<string,React.ReactNode>={
 };
 export function Upgrades({meta,points,medals,onBuy,onUndo,onReset,onClose,storage}:Props){
  const [picked,setPicked]=useState<string|null>(null);
- const [confirmReset,setConfirmReset]=useState(false);
+ const [resetReview,setResetReview]=useState<string|null>(null);
+ const signature=JSON.stringify(meta);
+ const confirmReset=resetReview===signature;
  const spent=totalSpent(meta),free=points-spent;
  const node=picked?nodeById(picked):null;
  const root=useRef<HTMLDivElement>(null);
@@ -27,9 +29,9 @@ export function Upgrades({meta,points,medals,onBuy,onUndo,onReset,onClose,storag
  const closeRef=useRef<HTMLButtonElement>(null);
  useEffect(()=>{const recenter=()=>panelRef.current?.scrollIntoView({block:'nearest'});const id=requestAnimationFrame(()=>{recenter();closeRef.current?.focus({preventScroll:true});});const t=setTimeout(recenter,350);return ()=>{cancelAnimationFrame(id);clearTimeout(t);};},[]);
  const stateOf=(id:string)=>meta.includes(id)?'owned':unlocked(meta,id)?'open':'locked';
- function pick(id:string){setConfirmReset(false);setPicked(prev=>prev===id?null:id);}
+ function pick(id:string){setResetReview(null);setPicked(prev=>prev===id?null:id);}
  function trapTab(e:React.KeyboardEvent<HTMLDivElement>){
-  if(e.key==='Escape'){onClose();return;}
+  if(e.key==='Escape'){e.stopPropagation();onClose();return;}
   if(e.key!=='Tab')return;
   const items=Array.from(root.current?.querySelectorAll<HTMLElement>(focusables)??[]);
   const current=items.findIndex(el=>el===document.activeElement);
@@ -57,13 +59,13 @@ export function Upgrades({meta,points,medals,onBuy,onUndo,onReset,onClose,storag
       :<button type="button" className="ba-btn ba-sheet-buy" disabled={stateOf(node.id)!=='open'||free<node.cost} onClick={()=>onBuy(node.id)}>
         {stateOf(node.id)==='open'?(free>=node.cost?'DESBLOQUEAR':'SIN PUNTOS'):'BLOQUEADA 🔒'}
        </button>}
-    </>:<p className="ba-sheet-hint">Toca una mejora para ver qué hace. Primera victoria por mapa: 3 puntos en Casual o Normal (premio compartido), 2 en Veterano y 1 en Operación. En cada reto de campo: 1 por ganar y 1 más con tres medallas.</p>}
+    </>:<div className="ba-sheet-hint"><p>Toca una mejora para ver qué hace.</p><details className="ba-upgrade-rules"><summary>Cómo se ganan los puntos</summary><p>Primera victoria por mapa: 3 puntos en Casual o Normal (premio compartido), 2 en Veterano y 1 en Operación. En cada reto de campo: 1 por ganar y 1 más con tres medallas.</p></details></div>}
    </div>
    <div className="ba-upgrades-trees" role="group" aria-label="Ramas de mejora">
     {TREES.map(tree=><div className="ba-tree" key={tree.id} aria-label={`Rama ${tree.name}`}>
      <ol>
       {[...tree.nodes].reverse().map((n,i)=>{
-       const st=stateOf(n.id),prev=tree.nodes[tree.nodes.length-i]??null;
+       const st=stateOf(n.id);
        return <li key={n.id}>
         {i>0&&<i className={`ba-tree-link${meta.includes(tree.nodes[tree.nodes.length-i])?' ba-tree-link-on':''}`} aria-hidden="true"/>}
         <button type="button"
@@ -72,7 +74,7 @@ export function Upgrades({meta,points,medals,onBuy,onUndo,onReset,onClose,storag
          aria-label={`${n.name}. ${st==='owned'?'Mejora activa':st==='open'?`Disponible por ${n.cost} ${n.cost===1?'punto':'puntos'}`:'Bloqueada: activa la mejora anterior'}`}
          onClick={()=>pick(n.id)}>
          <span className="ba-node-icon" aria-hidden="true">{VECTOR_ICONS[n.id]??n.icon}</span>
-         {st==='owned'&&<span className="ba-node-check" aria-hidden="true">✓</span>}
+         <strong className="ba-node-name">{n.name}</strong><small className="ba-node-status">{st==='owned'?'Activa':st==='locked'?'Bloqueada':`${n.cost} ${n.cost===1?'punto':'puntos'}`}</small>{st==='owned'&&<span className="ba-node-check" aria-hidden="true">✓</span>}
          {st==='locked'&&<span className="ba-node-lock" aria-hidden="true">🔒</span>}
         </button>
        </li>;
@@ -87,9 +89,9 @@ export function Upgrades({meta,points,medals,onBuy,onUndo,onReset,onClose,storag
     <small className="ba-upgrades-storage" role="status">{storage}</small>
     <div className="ba-foot-btns">
      <button type="button" className={`ba-btn ba-metal${confirmReset?' ba-reset-armed':''}`} disabled={meta.length===0} onClick={()=>{
-      if(confirmReset){onReset();setConfirmReset(false);setPicked(null);}else setConfirmReset(true);
+      if(confirmReset){onReset();setResetReview(null);setPicked(null);}else setResetReview(signature);
      }}>{confirmReset?'¿SEGURO?':'REINICIAR'}</button>
-     <button type="button" className="ba-btn ba-metal" disabled={meta.length===0} onClick={()=>{setConfirmReset(false);onUndo();}}>DESHACER</button>
+     <button type="button" className="ba-btn ba-metal" disabled={meta.length===0} onClick={()=>{setResetReview(null);onUndo();}}>DESHACER</button>
      <button type="button" className="ba-btn ba-metal ba-done" onClick={onClose}>HECHO</button>
     </div>
    </div>

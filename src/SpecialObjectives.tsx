@@ -51,7 +51,7 @@ function CrateObjective({run,onUse}:{run:Run;onUse:(i:number)=>void}){
    {crateSites.map((site,i)=>{
     const state=objectiveStatus(run,i),text=state==='done'?'Recogido':state==='ready'?'Recoger':state==='jammed'?'Bloqueado':state==='expired'?'Cerrado':prep?`Abre al s ${site.start}`:`En ${countdown(site.start-run.last)} s`;
     return <button key={site.kind} type="button" className="ba-btn" data-state={state} aria-label={`${site.label}: ${text}. ${site.effect}`} aria-disabled={state!=='ready'} onClick={()=>{if(state==='ready')onUse(i);}}>
-     <img src={crateIcons[site.kind]} alt="" width="35" height="26"/><strong>{site.label}</strong><span>{text}</span>
+     <img src={crateIcons[site.kind]} alt="" width="35" height="26"/><strong className="ba-crate-label">{site.label}</strong><strong className="ba-crate-abbr" aria-hidden="true">{site.kind==='drill'?'Entreno':site.kind==='crate'?'Suminist.':site.label}</strong><span>{text}</span>
     </button>;
    })}
   </div>

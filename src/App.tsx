@@ -1,3 +1,4 @@
+import {CHECKPOINT_KEY,canCheckpoint,changeCheckpoint,encodeCheckpoint,finishStoredCheckpoint,getCheckpoint} from './checkpoint.mjs';
 import {convoyResult} from './convoy.mjs';
 import {SpecialObjective,objectiveResult} from './SpecialObjectives';
 import {specialMission,useObjective} from './special-missions.mjs';
@@ -13,7 +14,7 @@ import {useMapCamera} from './map-camera';
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {commitLocalSaves,useLocalSave} from './local-save';
 import {EnemyBrief,ShotStats,DoctrinePanel,StatDelta,shortStat} from './CombatStats';
-import {MAPS,boardFor,boardLeft,boardWidth,clamp,TOWERS,DOCTRINES,chooseDoctrine,contractFor,towerAllowed,MASTERY_DAMAGE,tacticSpec,MATERIALS,materialAfter,canFitSteel,canFitCopper,fitSteel,fitCopper,canFitBrass,fitBrass,tacticTargets,activateTactic,POWER,REWARDS,SUPPLY_MAX,SUPPLY_PAYOUTS,rewardAmount,ORDERS,sendHero,moveHero,heroPosition,heroAbility,heroAbilityReady,bossArrival,squadProfile,barracksPost,fieldLine,operation,towerCap,towerPrice,upgradePrice,baseRange,powersAllowed,medalGoal,stageGoal,gateOpen,flankBrief,deviceTargets,activateDevice,medals,order,activateRadio,radioTargets,powerCost,limit,waveFor,forecast,targets,comboTargets,chooseReward,entranceNames,tractorDestinations,relocateTower,relocationUndoBlock,undoRelocation,laneCoverage,combatStats,canUndoTower,EN,create,step,build,upgrade,sell,refund,start,waveLaunchCue,power} from './engine.mjs';
+import {MAPS,boardFor,boardLeft,boardWidth,clamp,TOWERS,DOCTRINES,chooseDoctrine,contractFor,towerAllowed,MASTERY_DAMAGE,tacticSpec,MATERIALS,materialAfter,canFitSteel,canFitCopper,fitSteel,fitCopper,canFitBrass,fitBrass,tacticTargets,activateTactic,POWER,REWARDS,SUPPLY_MAX,SUPPLY_PAYOUTS,rewardAmount,ORDERS,sendHero,moveHero,heroPosition,heroAbility,heroAbilityReady,bossArrival,squadProfile,barracksPost,fieldLine,operation,towerCap,towerPrice,upgradePrice,baseRange,powersAllowed,medalGoal,stageGoal,gateOpen,flankBrief,deviceTargets,activateDevice,medals,order,activateRadio,radioTargets,powerCost,limit,waveFor,forecast,targets,comboTargets,chooseReward,entranceNames,tractorDestinations,relocateTower,relocationUndoBlock,undoRelocation,laneCoverage,combatStats,canUndoTower,EN,create,step,build,placementBlocker,upgrade,sell,refund,start,waveLaunchCue,power} from './engine.mjs';
 import {H as CLASSIC_HEIGHT,boardHeight,chooseFork,forkName,betterRelay,createRelay,practiceFrom,relayMark,RELAY_NAME,createConvoy,createObjective,CONVOY_MAP,CONVOY_ROUTE_NAMES,CONVOY_ROUTE_NOTES,chooseConvoyRoute} from './engine.mjs';
 import {CORE_TOWERS,GUNNER,ROCKET,ALLIED_TANK,canHitType,reinforcementsAllowed,tankMovesLeft,tankDestinations,moveTank} from './engine.mjs';
 import {FORK_MAP,FORK_NAMES} from './fork.mjs';
@@ -66,14 +67,16 @@ const battleSpeeds=[{rate:1,label:'×1'},{rate:1.5,label:'×1,5'},{rate:2,label:
 const speedLabel=(rate:BattleSpeed)=>battleSpeeds.find(item=>item.rate===rate)!.label;
 type BattleSpeed=typeof battleSpeeds[number]['rate'];
 const modeName=(s:ReturnType<typeof create>)=>s.map===ART_MAP?'Demostración':s.convoy?'Escolta':s.objective?.id==='recovery'?'Recuperación':s.objective?.id==='signal'?'Transmisión':s.objective?'Misión especial':s.relay?'Relevo':s.contract?`Reto: ${contractFor(s).name}`:s.siege?'Resistencia':s.special?'Operación':s.hard?'Veterano':s.casual?'Casual':'Normal';
-const focusSelector='button:not(:disabled),a[href],[tabindex]:not([tabindex="-1"])';
+const focusSelector='button:not(:disabled),a[href],summary,[tabindex]:not([tabindex="-1"])';
 function trapTab(e:React.KeyboardEvent<HTMLDivElement>){
  if(e.key!=='Tab')return;
- const items=Array.from(e.currentTarget.querySelectorAll<HTMLElement>(focusSelector));
+ const items=Array.from(e.currentTarget.querySelectorAll<HTMLElement>(focusSelector)).filter(el=>el.getClientRects().length>0);
  const current=items.findIndex(el=>el===document.activeElement);
  const next=e.shiftKey?items.at(-1):items[0];
  if(current<0||current===(e.shiftKey?0:items.length-1)){e.preventDefault();next?.focus();}
 }
+const normalWaves=CAMPAIGN_IDS.map(map=>missionVariants[map].find(v=>v.id==='Normal')!.waves);
+const normalWaveRange=`${Math.min(...normalWaves)}–${Math.max(...normalWaves)}`;
 const entrances=MAPS.map((_,i)=>entranceNames(i));
 
 function CombatResources({hp,maxHP,cash,energy}:{hp:number;maxHP:number;cash:number;energy:number}){
@@ -87,40 +90,64 @@ function CombatResources({hp,maxHP,cash,energy}:{hp:number;maxHP:number;cash:num
 export function App(){
  const model=useRef<ReturnType<typeof create>|null>(null);
  const prepSnapshot=useRef<ReturnType<typeof create>|null>(null),practiceSeed=useRef<ReturnType<typeof create>|null>(null);
+ const [checkpoint,setCheckpoint]=useState(getCheckpoint);
+ const [checkpointNote,setCheckpointNote]=useState('');
+ const [finishedCheckpoint,setFinishedCheckpoint]=useState<string|null>(null);
+ const finishedSlot=checkpoint.state==='finished'||finishedCheckpoint!==null&&checkpoint.raw===finishedCheckpoint;
+ const cleanupWarning='Esta partida ya terminó, pero no se pudo borrar su guardado.';
+ const [checkpointDialog,setCheckpointDialog]=useState<{kind:'replace',prior:string,description:string}|{kind:'delete',prior:string}|null>(null);
+ const continuedCheckpoint=useRef<string|null>(null);
+ const checkpointReturnFocus=useRef(false);
+ const checkpointConflict='El guardado cambió en otra pestaña. No se ha reemplazado ni borrado.';
+ useEffect(()=>{
+  const synced=(event:StorageEvent)=>{
+   if(event.key!==CHECKPOINT_KEY&&event.key!==null)return;
+   const latest=getCheckpoint();
+   if(checkpointDialog&&latest.raw!==checkpointDialog.prior){
+    checkpointReturnFocus.current=true;setCheckpointDialog(null);setCheckpointNote(checkpointConflict);
+   }
+   setCheckpoint(latest);
+  };
+  window.addEventListener('storage',synced);
+  return()=>window.removeEventListener('storage',synced);
+ },[checkpointDialog,checkpointConflict]);
  const [focusLane,setFocusLane]=useState<number|null>(null);
  const [specials,setSpecials]=useState(false);
  const [free,setFree]=useState(false),[chosen,setChosen]=useState<number|null>(null);
  if(model.current===null)model.current=create(0,false);
  const board=useRef<HTMLCanvasElement>(null);
  const audio=useRef<Radio|null>(null);
- const [screen,setScreen]=useState<'cover'|'rules'|'play'|'pause'|'won'|'lost'>('cover'),[speed,setSpeed]=useState<BattleSpeed>(1),[sel,setSel]=useState<number|null>(null),[placing,setPlacing]=useState<number|null>(null),[aim,setAim]=useState<number|null>(null),[target,setTarget]=useState<{x:number;y:number}|null>(null),[radioAim,setRadioAim]=useState(false),[notice,setNotice]=useState(''),[info,setInfo]=useState(false),[sellCheck,setSellCheck]=useState(false),[,refresh]=useState(0);
+ const [screen,setScreen]=useState<'cover'|'rules'|'play'|'pause'|'won'|'lost'>('cover'),[speed,setSpeed]=useState<BattleSpeed>(1),[sel,setSel]=useState<number|null>(null),[placing,setPlacing]=useState<number|null>(null),[aim,setAim]=useState<number|null>(null),[target,setTarget]=useState<{x:number;y:number}|null>(null),[radioAim,setRadioAim]=useState(false),[notice,setNotice]=useState(''),[info,setInfo]=useState(false),[sellCheck,setSellCheck]=useState(false),[leaveCheck,setLeaveCheck]=useState(false),[,refresh]=useState(0);
  const [mobilePanel,setMobilePanel]=useState<'field'|'orders'|'tower'|null>(null);
  const mobileDetails=useRef<HTMLDialogElement>(null);
  useEffect(()=>{const panel=mobileDetails.current;if(panel&&mobilePanel&&!panel.open)panel.showModal();else if(panel&&!mobilePanel&&panel.open)panel.close();},[mobilePanel]);
  const [fieldPanel,setFieldPanel]=useState<'heroes'|'book'|'awards'|null>(null);
- const [heroPick,setHeroPick,heroSave]=useLocalSave('bastion.hero.v1','aguja');
- const [storedAwards,setStoredAwards,awardSave]=useLocalSave<string[]>('bastion.achievements.v1',[]);
+ const [heroPick,setHeroPick,heroSave]=useLocalSave('bastion.hero.v1','aguja',true);
+ const [storedAwards,,awardSave]=useLocalSave<string[]>('bastion.achievements.v1',[]);
  const [sessionAwards,setSessionAwards]=useState<string[]>([]);
  const [heroAim,setHeroAim]=useState(false),[heroPoint,setHeroPoint]=useState<{x:number;y:number}|null>(null),[boss,setBoss]=useState(false);
  const [intro,setIntro]=useState<{chapter:string;chapterNum:number;mission:number;panels:{speaker:string;text:string}[];index:number}|null>(null);
  const [typed,setTyped]=useState(0),[typedEp,setTypedEp]=useState(0);
+ const [calm,setCalm]=useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+ useEffect(()=>{const mq=window.matchMedia('(prefers-reduced-motion: reduce)');const sync=()=>setCalm(mq.matches);mq.addEventListener('change',sync);return()=>mq.removeEventListener('change',sync);},[]);
  const pastAwards=Array.isArray(storedAwards)?storedAwards:[];
  const chosenHero=HEROES.some(h=>h.id===heroPick)?heroPick:'aguja';
  const [deckPage,setDeckPage]=useState<'base'|'extra'>('base');
  const [tankFrom,setTankFrom]=useState<number|null>(null);
  const [tractor,setTractor]=useState<{from:number|null;to:number|null}|null>(null);
  const [soundStatus,setSoundStatus]=useState<'waiting'|'playing'|'unavailable'>('waiting');
- const [volume,setVolume,saved]=useLocalSave('bastion.audio.v1',true);
- const [storedRecords,setRecords,recordStatus]=useLocalSave<MissionRecords>('bastion.medals.v1',{});
+ const [volume,setVolume,saved]=useLocalSave('bastion.audio.v1',true,true);
+ const [storedRecords,,recordStatus]=useLocalSave<MissionRecords>('bastion.medals.v1',{});
  const [sessionRecords,setSessionRecords]=useState<MissionRecords>({});
  const records=mergeRecords(storedRecords,sessionRecords);
- const [storedRelay,setStoredRelay,relayStatus]=useLocalSave<{leaks:number;hp:number}|null>('bastion.relevo.v1',null);
+ const [storedRelay,,relayStatus]=useLocalSave<{leaks:number;hp:number}|null>('bastion.relevo.v1',null);
  const [sessionRelay,setSessionRelay]=useState<{leaks:number;hp:number}|null>(null);
  const bestRelay=betterRelay(sessionRelay,storedRelay)?sessionRelay:storedRelay;
  const [storedMeta,setStoredMeta,metaStatus]=useLocalSave<string[]>('bastion.upgrades.v1',[]);
  const [sessionMeta,setSessionMeta]=useState<string[]|null>(null);
  const meta=sessionMeta??storedMeta;
  const [upgradesOpen,setUpgradesOpen]=useState(false);
+ const [upgradeConflict,setUpgradeConflict]=useState('');
  const points=campaignPoints(records),freePoints=points-totalSpent(meta);
  const hover=useRef<{x:number;y:number}|null>(null);
  const landingRef=useRef<HTMLSpanElement>(null);
@@ -135,7 +162,7 @@ export function App(){
   }else marker.style.top=`${target.getBoundingClientRect().top-wrap.getBoundingClientRect().top-(usesSectors?65:84)}px`;
   marker.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
  }
- const headRef=useRef<HTMLElement>(null),consoleRef=useRef<HTMLDivElement>(null),mapControlRef=useRef<HTMLDivElement>(null),modalRef=useRef<HTMLDivElement>(null),pauseOpener=useRef<HTMLElement|null>(null),helpExit=useRef(false),pauseExit=useRef(false),helpOpener=useRef<HTMLElement|null>(null);
+ const headRef=useRef<HTMLElement>(null),consoleRef=useRef<HTMLDivElement>(null),mapControlRef=useRef<HTMLDivElement>(null),modalRef=useRef<HTMLDivElement>(null),pauseOpener=useRef<HTMLElement|null>(null),helpExit=useRef(false),pauseExit=useRef(false),leaveExit=useRef(false),helpOpener=useRef<HTMLElement|null>(null);
  const s=model.current,{map,hard,special,siege}=s,op=operation(s),contract=contractFor(s),mode=modeName(s),recordKey=resultKey(map,s.contract?`reto:${s.contract}`:mode),record=records[recordKey],inGame=screen!=='cover'&&screen!=='rules',cap=limit(s),t=sel===null?null:s.towers[sel];
  const profile=boardFor(s),W=boardWidth(s),worldLeft=boardLeft(s),H=boardHeight(s),largeMap=H>CLASSIC_HEIGHT,hasFork=map===FORK_MAP;
  const camera=useMapCamera(inGame,s);
@@ -148,10 +175,11 @@ export function App(){
  const tractorRange=moveFrom!=null&&s.towers[moveFrom]?combatStats(s,s.towers[moveFrom],moveFrom).range:null;
  const extra=reinforcementsAllowed(s),isMovingTank=tankFrom!==null;
  const enabled=screen==='play'&&!boss&&!intro;
+ const checkpointRestriction=s.practice||s.relay||s.convoy||s.objective?'No puedes guardar esta misión. El guardado manual está disponible en los mapas de campaña y en Cuenca del Cruce.':s.phase==='wave'?'No se puede guardar durante el combate. Espera a la preparación de la siguiente oleada.':'Podrás guardar al terminar la primera oleada.';
  const dockRef=useRef<HTMLDivElement>(null);
  const showDeck=enabled&&!tractor&&!isMovingTank;
  useLayoutEffect(()=>{
-  const dock=dockRef.current,deck=dock?.querySelector<HTMLElement>('.ba-deck'),game=dock?.parentElement;
+  const dock=dockRef.current,deck=dock?.querySelector<HTMLElement>('.ba-deck'),game=dock?.closest<HTMLElement>('.ba-game');
   if(!showDeck||!dock||!deck||!game)return;
   const portrait=window.matchMedia('(max-width: 510px) and (orientation: portrait)');
   const viewport=window.visualViewport;
@@ -185,9 +213,10 @@ export function App(){
  function update(){refresh(x=>x+1);}
  function endAim(){setHeroAim(false);setHeroPoint(null);hover.current=null;setAim(null);setTarget(null);setRadioAim(false);}
  function putRun(next:ReturnType<typeof create>,play:boolean){
+   continuedCheckpoint.current=null;setCheckpointDialog(null);setCheckpointNote('');
    if(play)void preloadSprites(missionSpriteIds(next));
    model.current=next;setFocusLane(null);setBoss(false);setIntro(null);setFieldPanel(null);setMobilePanel(null);
-   setInfo(false);setScreen(play?'play':'cover');setSel(null);setPlacing(null);endAim();setSpeed(1);setTractor(null);setTankFrom(null);setDeckPage('base');setNotice('');setSellCheck(false);update();sound('build');
+   setInfo(false);setScreen(play?'play':'cover');setSel(null);setPlacing(null);endAim();setSpeed(1);setTractor(null);setTankFrom(null);setDeckPage('base');setNotice('');setSellCheck(false);setLeaveCheck(false);update();sound('build');
  }
  function reset(n:number,h:boolean,play:boolean,o=special,c:string|null=null,g=false,casual=false){
    const next=create(n,h,o,c,g,meta,play?{hero:chosenHero,casual}:null);
@@ -209,18 +238,29 @@ export function App(){
    if(!seed)return;
    practiceSeed.current=seed;putRun(structuredClone(seed),true);landPlay();
  }
- function buyUpgrade(id:string){if(meta.includes(id)||!unlocked(meta,id))return;const node=nodeById(id);if(!node||freePoints<node.cost)return;setSessionMeta([...meta,id]);sound('build');update();}
- function resetUpgrades(){setSessionMeta([]);sound('sell');update();}
- function undoUpgrade(){if(meta.length===0)return;setSessionMeta(meta.slice(0,-1));sound('tap');update();}
- const upgradesStorage=upgradeStorageText(metaStatus,metaStatus.status==='saved'&&meta!==storedMeta);
+ const upgradeOperation=useRef(false);
+ function changeUpgrades(next:string[]){
+  if(upgradeOperation.current)return;
+  upgradeOperation.current=true;
+  setUpgradeConflict('');setSessionMeta(next);
+  void setStoredMeta(next,metaStatus.raw).then(status=>{
+   upgradeOperation.current=false;
+   if(status==='saved'||status==='stale')setSessionMeta(null);
+   if(status==='stale')setUpgradeConflict('Las mejoras cambiaron en otra pestaña. Revisa los cambios y vuelve a intentarlo.');
+  });
+ }
+ function buyUpgrade(id:string){if(meta.includes(id)||!unlocked(meta,id))return;const node=nodeById(id);if(!node||freePoints<node.cost)return;changeUpgrades([...meta,id]);sound('build');update();}
+ function resetUpgrades(){changeUpgrades([]);sound('sell');update();}
+ function undoUpgrade(){if(meta.length===0)return;changeUpgrades(meta.slice(0,-1));sound('tap');update();}
+ const upgradesStorage=upgradeConflict||upgradeStorageText(metaStatus,metaStatus.status==='saved'&&meta!==storedMeta);
  const medalTotal=CAMPAIGN_IDS.flatMap(i=>missionVariants[i]).length*3;
  const medalCount=CAMPAIGN_IDS.reduce((n,i)=>n+missionVariants[i].reduce((m,v)=>m+(records[resultKey(i,v.id)]?.medals??0),0),0);
  const winPoints=useRef<{key:string;points:number}|null>(null);
  if(winEntry&&currentVariant&&winPoints.current?.key!==recordKey)winPoints.current={key:recordKey,points:missionPointGain(records,map,currentVariant.id,winEntry)};
  if(!winEntry)winPoints.current=null;
  const availableAwards=[...new Set([...pastAwards,...sessionAwards,...(scored?s.awards:[]),...recordAwards(records,wonRecord)])];
- function importProgress({next,changes}:ImportPlan){
-  const status=commitLocalSaves([
+ async function importProgress({next,changes}:ImportPlan){
+  const status=await commitLocalSaves([
    recordStatus.stage(next.records,changes.records>0),relayStatus.stage(next.relay,changes.relay),
    awardSave.stage(next.awards,changes.awards>0||next.awards.some((id:string)=>!pastAwards.includes(id))),
    metaStatus.stage(next.upgrades,changes.upgrades>0),heroSave.stage(next.hero,next.hero!==chosenHero),saved.stage(next.sound,next.sound!==volume),
@@ -234,9 +274,9 @@ export function App(){
  const newAwards=availableAwards.filter(id=>!pastAwards.includes(id));
  const awardStamp=availableAwards.join('|');
  useEffect(()=>{if(scored&&s.awards.some(id=>!sessionAwards.includes(id)))setSessionAwards(prev=>[...new Set([...prev,...s.awards])]);},[s,s.awards.length,sessionAwards,scored]);
- useEffect(()=>{if(awardSave.ready&&newAwards.length)setStoredAwards(availableAwards);},[awardSave.ready,awardStamp,storedAwards,setStoredAwards]);
+ useEffect(()=>{if(newAwards.length)void awardSave.merge(latest=>{const list=[...new Set([...latest,...availableAwards])];return list.length===latest.length?latest:list;});},[awardStamp,storedAwards,awardSave.merge]);
  const dialogue=screen==='play'&&!boss&&s.dialogue?.until>s.fieldClock?s.dialogue:null;
- useEffect(()=>{if(!volume||screen!=='play'||boss)audio.current?.stopBed();},[volume,screen,boss]);
+ useEffect(()=>{if(!volume)audio.current?.silence();else if(screen!=='play'||boss)audio.current?.stopBed();},[volume,screen,boss]);
  useEffect(()=>{
   if(screen!=='won'&&screen!=='lost')return;
   const frame=requestAnimationFrame(()=>{
@@ -250,22 +290,15 @@ export function App(){
   const next=relayMark(s);
   if(next)setSessionRelay(prev=>betterRelay(next,prev)?next:prev);
  },[s,screen]);
- useEffect(()=>{if(relayStatus.ready&&betterRelay(sessionRelay,storedRelay))setStoredRelay(sessionRelay);},[sessionRelay,storedRelay,relayStatus.ready,setStoredRelay]);
+ useEffect(()=>{if(betterRelay(sessionRelay,storedRelay))void relayStatus.merge(latest=>betterRelay(sessionRelay,latest)?sessionRelay:latest);},[sessionRelay,storedRelay,relayStatus.merge]);
  useEffect(()=>{
   if(!wonRun)return;
   const next={medals:medals(wonRun),hp:wonRun.hp,kills:wonRun.kills};
   if(betterRecord(next,record))setSessionRecords(prev=>({...prev,[recordKey]:next}));
  },[wonRun,record,recordKey]);
  useEffect(()=>{
-  if(!recordStatus.ready)return;
-  const merged=mergeRecords(storedRecords,sessionRecords);
-  if(merged!==storedRecords)setRecords(merged);
- },[sessionRecords,recordStatus.ready,storedRecords,setRecords]);
- useEffect(()=>{
-  if(!metaStatus.ready||sessionMeta===null)return;
-  if(sessionMeta.length===storedMeta.length&&sessionMeta.every((x,i)=>storedMeta[i]===x))return;
-  setStoredMeta(sessionMeta);
- },[sessionMeta,metaStatus.ready,storedMeta,setStoredMeta]);
+  if(mergeRecords(storedRecords,sessionRecords)!==storedRecords)void recordStatus.merge(latest=>mergeRecords(latest,sessionRecords));
+ },[sessionRecords,storedRecords,recordStatus.merge]);
  useEffect(()=>{
   const onHide=()=>{audio.current?.silence();if(settings.current.inGame&&settings.current.screen==='play'&&model.current.phase==='wave')setScreen('pause');};
   const visibility=()=>{if(document.hidden)onHide();};
@@ -275,10 +308,10 @@ export function App(){
  useEffect(()=>{const cv=board.current;if(!inGame||!cv)return;const ctx=cv.getContext('2d',{alpha:false});if(!ctx)return;const scale=Math.min(2,window.devicePixelRatio||1);cv.width=W*scale;cv.height=H*scale;ctx.setTransform(scale,0,0,scale,-worldLeft*scale,0);const bg=document.createElement('canvas');bg.width=W*2;bg.height=H*2;const b=bg.getContext('2d')!;b.setTransform(2,0,0,2,-worldLeft*2,0);ground(b,s);const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');let cancelled=false,r=0,next=0,acc=0,prev=performance.now(),clock=1,lastDraw='',lastRender=0;
   Promise.all([artReady,groundReady,preloadSprites(missionSpriteIds(s))]).then(()=>{if(!cancelled){ground(b,s);lastDraw='';cv.setAttribute('data-sprites',spriteDiag.loaded.length+'/'+spriteDiag.failed.join('+'));}});
   const tick=(now:number)=>{const cfg=settings.current,m=model.current,dt=Math.min(.06,(now-prev)/1000);prev=now;const active=cfg.screen==='play'&&!cfg.boss&&!cfg.intro&&!document.hidden;const was=m.phase;
-   if(active){clock+=dt;acc+=dt*(m.phase==='wave'?(cfg.aim===null&&!cfg.radioAim&&!cfg.heroAim?cfg.speed:.5):1);while(acc>=1/60){step(m,1/60);acc-=1/60;}if(cfg.volume)audio.current?.frame(m,now);if(m.phase!==was){if(m.phase==='won'||m.phase==='lost'){setMobilePanel(null);setScreen(m.phase);endAim();audio.current?.say(m.phase);}else if(was==='wave'){setMobilePanel(null);prepSnapshot.current=structuredClone(m);setFocusLane(null);endAim();setNotice('');audio.current?.say('clear');if((m.reward as any)?.phase)audio.current?.say('phase');}update();}else if(now>next){next=now+100;update();}}
+   if(active){clock+=dt;acc+=dt*(m.phase==='wave'?(cfg.aim===null&&!cfg.radioAim&&!cfg.heroAim?cfg.speed:.5):1);while(acc>=1/60){step(m,1/60);acc-=1/60;}if(cfg.volume)audio.current?.frame(m,now);if(m.phase!==was){if(m.phase==='won'||m.phase==='lost'){finishCheckpoint();setMobilePanel(null);setScreen(m.phase);endAim();audio.current?.say(m.phase);}else if(was==='wave'){setMobilePanel(null);prepSnapshot.current=structuredClone(m);setFocusLane(null);endAim();setNotice('');audio.current?.say('clear');if((m.reward as any)?.phase)audio.current?.say('phase');}update();}else if(now>next){next=now+100;update();}}
    if(cfg.screen==='cover') {r=requestAnimationFrame(tick);return;}
    const tableau=cfg.inGame?m:cover(map);const hint=cfg.inGame&&m.phase==='prep'&&m.wave===1&&!m.special?tips[map].find(i=>!m.towers[i])??null:null;
-   const key=[cfg.screen,m.practice,m.relay,cfg.sel,cfg.placing,cfg.aim,cfg.target?.x,cfg.target?.y,cfg.tractor?.from,cfg.tractor?.to,cfg.tractorRange,cfg.heroAim,cfg.boss,cfg.focusLane,reduced.matches].join('|');if(((active||cfg.screen==='cover')&&!document.hidden&&now-lastRender>=24)||key!==lastDraw){draw(ctx,bg,tableau,cfg.inGame?(cfg.tractor?.to??cfg.tractor?.from??cfg.sel):null,cfg.inGame?cfg.placing:null,reduced.matches?1:clock,cfg.target??hover.current,cfg.aim,hint,reduced.matches,cfg.tractorRange,cfg.heroAim,cfg.focusLane);lastDraw=key;lastRender=now;
+   const cappedNow=m.towers.filter(Boolean).length>=towerCap(m);const key=[cfg.screen,m.practice,m.relay,cfg.sel,cfg.placing,cfg.aim,cfg.target?.x,cfg.target?.y,cfg.tractor?.from,cfg.tractor?.to,cfg.tractorRange,cfg.heroAim,cfg.boss,cfg.focusLane,reduced.matches,cappedNow].join('|');if(((active||cfg.screen==='cover')&&!document.hidden&&now-lastRender>=24)||key!==lastDraw){draw(ctx,bg,tableau,cfg.inGame?(cfg.tractor?.to??cfg.tractor?.from??cfg.sel):null,cfg.inGame?cfg.placing:null,reduced.matches?1:clock,cfg.target??hover.current,cfg.aim,hint,reduced.matches,cfg.tractorRange,cfg.heroAim,cfg.focusLane,cappedNow);lastDraw=key;lastRender=now;
     const winding=cfg.inGame?m.enemies.filter(e=>e.windup>0):[];
     const cueText=String(winding.length);if(cv.dataset.cue!==cueText)cv.dataset.cue=cueText;
     const cueAt=winding.length?`${((winding[0].x-worldLeft)/W).toFixed(3)},${(winding[0].y/H).toFixed(3)}`:'';if(cv.dataset.cueAt!==cueAt)cv.dataset.cueAt=cueAt;
@@ -287,7 +320,7 @@ export function App(){
   };r=requestAnimationFrame(tick);return ()=>{cancelled=true;cancelAnimationFrame(r);};},[inGame,map,s.fork,s.boardProfile,W,H,worldLeft]);
  useEffect(()=>{if(inGame)void preloadSprites(missionSpriteIds(s));},[inGame,s,s.wave]);
  function selectCard(i:number){if(screen!=='play'||isMovingTank)return;setHeroAim(false);setHeroPoint(null);setRadioAim(false);setNotice('');setSellCheck(false);if(i<towerCount){if(!towerAllowed(s,i))return;endAim();setPlacing(i);if(t)setSel(null);sound('tap');}else {if(!powersAllowed(s)){setNotice('Los poderes están desactivados en esta misión.');return;}if(s.phase!=='wave'||s.energy<powerCost(s,i-towerCount)){sound('error');setNotice(s.phase!=='wave'?'Los poderes se usan durante la oleada.':'Te falta energía para este poder.');return;}hover.current=null;setAim(aim===i-towerCount?null:i-towerCount);setTarget(null);setSel(null);setPlacing(null);sound('tap');}}
- function slot(i:number){if(screen!=='play'||aim!==null||heroAim)return;if(tractor){pickTractor(i);return;}if(tankFrom!==null){finishTankMove(i);return;}if(radioAim){if(s.towers[i])beam(i);return;}setNotice('');setSellCheck(false);if(s.towers[i]){const open=sel!==i;setSel(open?i:null);setPlacing(null);sound('tap');if(open)setMobilePanel('tower');return;}if(sel===i){setSel(null);return;}setSel(i);sound('tap');}
+ function slot(i:number){if(screen!=='play'||aim!==null||heroAim)return;if(tractor){pickTractor(i);return;}if(tankFrom!==null){finishTankMove(i);return;}if(radioAim){if(s.towers[i])beam(i);return;}setNotice('');setSellCheck(false);if(s.towers[i]){const open=sel!==i;setSel(open?i:null);setPlacing(null);sound('tap');if(open&&(!window.matchMedia('(min-width:960px) and (pointer:fine)').matches||[3,GUNNER,ROCKET].includes(s.towers[i]!.kind)))setMobilePanel('tower');return;}if(sel===i){setSel(null);return;}setSel(i);if(s.towers.filter(Boolean).length>=towerCap(s))setNotice(`Límite de defensas alcanzado (${s.towers.filter(Boolean).length}/${towerCap(s)}). Retira una para liberar el puesto.`);sound('tap');}
  function focusTractor(selector:string,scroll=false){requestAnimationFrame(()=>{const control=document.querySelector<HTMLElement>(selector);control?.focus({preventScroll:true});if(scroll)control?.scrollIntoView({block:'nearest'});});}
  function beginTankMove(){
   if(sel===null||!tankDestinations(s,sel).length)return;
@@ -314,12 +347,19 @@ export function App(){
   setTractor(null);sound('build');update();setMobilePanel(null);
  }
  function undoTractor(){if(undoRelocation(s)){setSel(null);setPlacing(null);setSellCheck(false);setNotice('');sound('tap');update();focusTractor('.ba-tractor-open',true);}}
- function buy(){if(sel===null||placing===null||used>=towerCap(s))return;if(build(s,sel,placing)){sound('build');setNotice('');setPlacing(null);setSel(null);update();}else{sound('error');setNotice('No tienes suministros suficientes.');}}
+ function placementReason(reason:string|null,kind:number){const count=s.towers.filter(Boolean).length;
+  if(reason==='cap')return `Límite de defensas alcanzado (${count}/${towerCap(s)}). Retira una para liberar el puesto.`;
+  if(reason==='range')return `Ese puesto no alcanza ningún camino con ${TOWERS[kind].name}. Prueba en otro puesto.`;
+  if(reason==='banned')return `${TOWERS[kind].name} no está disponible en esta misión.`;
+  if(reason==='occupied')return 'Ese puesto ya tiene una defensa.';
+  if(reason==='phase')return 'Ahora no se puede construir.';
+  return 'No tienes suministros suficientes.';}
+ function buy(){if(sel===null||placing===null)return;if(build(s,sel,placing)){sound('build');setNotice(s.towers.filter(Boolean).length>=towerCap(s)?`Límite de defensas alcanzado (${towerCap(s)}/${towerCap(s)}). Retira una para liberar el puesto.`:'');setPlacing(null);setSel(null);update();}else{sound('error');setNotice(placementReason(placementBlocker(s,sel,placing),placing));}}
  function fire(){if(!target||aim===null)return;if(power(s,aim,target.x,target.y)){const index=aim;sound(aim===0?'comet':'pulse');endAim();setNotice('');update();requestAnimationFrame(()=>document.querySelector<HTMLElement>(`.ba-quick-power-${index}`)?.focus({preventScroll:true}));}else{sound('error');hover.current=null;setTarget(null);setNotice('El grupo salió del radio. Apunta de nuevo; no gastaste energía.');update();}}
  function collect(i:number){const before=s.supplyLevel;const gain=chooseReward(s,i);if(!gain)return;if(!transmissionFor(s))setMobilePanel(null);sound(['supplies','battery','repair','training','scrap'][i]);setNotice(i===0?`+${gain} suministros.${s.supplyLevel>before?` Subes al nivel ${s.supplyLevel}: el próximo envío trae ${rewardAmount(s,0)}.`:''}` : i===1?'Batería lista: el primer poder cuesta 18 menos.' : i===3?`Entrenamiento nivel ${s.drill}: las defensas disparan un 8% más rápido.` : i===4?'+1 Acero, +1 Cobre y +1 Latón. Los materiales no gastan suministros.' : `+${gain} de vida`);update();}
  function equipSteel(){
   if(!fitSteel(s))return;
-  sound('steel');setNotice(`Blindaje instalado: absorberá los próximos ${MATERIALS.steel.shield} puntos de daño.`);update();
+  sound('steel');setNotice(`Blindaje instalado: absorberá los próximos ${s.shield} puntos de daño.`);update();
  }
  function equipCopper(){
   if(sel===null||!fitCopper(s,sel))return;
@@ -329,7 +369,16 @@ export function App(){
   if(sel===null||!fitBrass(s,sel))return;
   sound('brass');setNotice(`${TOWERS[s.towers[sel].kind].name} en puesto ${sel+1}: +15% de daño básico durante esta partida.`);update();
  }
- function beam(i:number){if(!activateRadio(s,i))return;setRadioAim(false);sound('beacon');setNotice('¡Baliza activa! Las defensas dentro del círculo disparan más rápido.');setSel(null);update();}
+ function focusBattleAction(name:string){requestAnimationFrame(()=>document.querySelector<HTMLElement>(`.ba-battle-${name}`)?.focus({preventScroll:true}));}
+ function beginBeacon(){
+  if(!enabled||s.phase!=='wave'||s.radioUsed||!used)return;
+  endAim();setSel(null);setPlacing(null);setRadioAim(true);setNotice('');setMobilePanel(null);
+  requestAnimationFrame(()=>document.querySelector<HTMLElement>('.ba-radio-aim .ba-slot:not(:disabled)')?.focus());
+ }
+ function cancelBeacon(){endAim();setNotice('');focusBattleAction('beacon');}
+ function beam(i:number){if(!activateRadio(s,i))return;setRadioAim(false);sound('beacon');setNotice('¡Baliza activa! Las defensas dentro del círculo disparan más rápido.');setSel(null);update();focusBattleAction('beacon');}
+ function useHeroAbility(){if(!enabled||!heroAbility(s))return;sound(s.hero?.id==='remache'?'demolition':s.hero?.id==='aguja'?'pulse':'hero');setNotice(`Habilidad de ${heroSpec(s.hero).name} activada.`);update();setMobilePanel(null);focusBattleAction('hero');}
+
  function movePatrol(lane:number){if(screen!=='play'||!sendHero(s,lane))return;endAim();setNotice('');setSel(null);setPlacing(null);setSellCheck(false);sound('hero');update();}
  function answerTransmission(i:number){const opt=chooseTransmission(s,i);if(!opt)return;if(!s.reward)setMobilePanel(null);sound('beacon');setNotice(`Transmisión respondida: ${opt.label}. ${opt.note}`);update();}
  function beginHeroMove(){
@@ -351,7 +400,7 @@ export function App(){
   if(screen!=='play'||boss||aim!==null||radioAim||heroAim)return;
   const tower=s.towers[i],spec=tacticSpec(tower);if(!spec)return;
   const count=activateTactic(s,i);if(!count)return;
-  sound(['tacticGuard','tacticMortar','tacticTesla'][tower.kind]);setNotice('');update();
+  sound(['tacticGuard','tacticMortar','tacticTesla'][tower.kind]);setNotice(`${spec.name} · ${count} ${count===1?'enemigo afectado':'enemigos afectados'}.`);update();
  }
  function useMapDevice(i:number){
   if(screen!=='play'||boss||aim!==null||radioAim||heroAim)return;
@@ -361,7 +410,7 @@ export function App(){
  function doSell(){if(sel===null)return;if(!sellCheck&&!canUndoTower(s,t)){setSellCheck(true);setNotice('Pulsa otra vez si quieres retirar la defensa.');return;}if(sell(s,sel)){sound('sell');setNotice(canUndoTower(s,t)?'Construcción deshecha. Recuperaste todos los suministros invertidos'+(t?.copper?' y la bobina.':'.'):'Defensa retirada.');setSellCheck(false);setSel(null);setMobilePanel(null);setMobilePanel(null);update();}}
  function point(e:React.MouseEvent<HTMLDivElement>){const r=board.current!.getBoundingClientRect();return {x:worldLeft+clamp((e.clientX-r.left)*W/r.width,0,W),y:clamp((e.clientY-r.top)*H/r.height,0,H)};}
  const transmission=transmissionFor(s);
- const [waveName,groundHint]=waveFor(s);const left=s.phase==='wave'?s.queue.length-s.cue+s.enemies.length:0;const used=s.towers.filter(Boolean).length;const lanes=forecast(s);const activeStats=t?combatStats(s,t,sel):null;const selectedRange=activeStats?.range??(placing===null?null:baseRange(s,placing));const footprint=sel!==null&&selectedRange!==null?laneCoverage(s,sel,selectedRange):null;const activeLanes=lanes.map((lane,i)=>lane.some(Boolean)?i:-1).filter(i=>i>=0);const coverage=!footprint||!!t||footprint.some(Boolean);const num=aim===null||!target?0:targets(s,aim,target.x,target.y);const comboNum=aim===0&&target?comboTargets(s,target.x,target.y):0;const chain=s.combo&&s.phase==='wave'&&s.last<s.combo.until?s.combo.hits:0;const proposal=sel!==null&&!t&&placing!==null&&selectedRange!==null?placementPreview(s,sel,placing,selectedRange,lanes):null;const upcoming=coverage&&(s.phase!=='prep'||!proposal||proposal.upcoming);
+ const [waveName,groundHint]=waveFor(s);const left=s.phase==='wave'?s.queue.length-s.cue+s.enemies.length:0;const used=s.towers.filter(Boolean).length;const lanes=forecast(s);const activeStats=t?combatStats(s,t,sel):null;const selectedRange=activeStats?.range??(placing===null?null:baseRange(s,placing));const footprint=sel!==null&&selectedRange!==null?laneCoverage(s,sel,selectedRange):null;const activeLanes=lanes.map((lane,i)=>lane.some(Boolean)?i:-1).filter(i=>i>=0);const coverage=!footprint||!!t||footprint.some(Boolean);const num=aim===null||!target?0:targets(s,aim,target.x,target.y);const comboNum=aim===0&&target?comboTargets(s,target.x,target.y):0;const chain=s.combo&&s.phase==='wave'&&s.last<s.combo.until?s.combo.hits:0;const proposal=sel!==null&&!t&&placing!==null&&selectedRange!==null?placementPreview(s,sel,placing,selectedRange,lanes):null;const upcoming=coverage&&(s.phase!=='prep'||!proposal||proposal.upcoming);const capped=used>=towerCap(s);const blocker=sel!==null&&placing!==null?placementBlocker(s,sel,placing):null;
  const plan=s.relay||s.special||s.contract?null:MAP_PLANS[map];
  const flankIntel=s.phase==='prep'?flankBrief(s):null;
  const oasisChoice=map===2&&mapDevices(s).length===2;
@@ -369,8 +418,8 @@ export function App(){
  const assaultThreats=s.phase==='prep'?[ESCUDERO,CENTELLA].filter(type=>lanes.some(l=>l[type])):[];
  const hint=lanes.some(l=>l[5]>0)?`${groundHint} Avispas: usa Guardia o Tesla.`:groundHint;
  const statusText=recordStorageText(recordStatus,recordStatus.status==='saved'&&records!==storedRecords);
- const hasInfo=screen==='rules'||info,paused=screen==='pause',modalOpen=hasInfo||paused||boss||intro!==null;
- const soundNote=!volume||modalOpen?'':soundStatus==='unavailable'?'Este navegador no pudo iniciar el sonido.':soundStatus==='waiting'?'El sonido se activa al tocar un control.':'';
+ const hasInfo=screen==='rules'||info,paused=screen==='pause',modalOpen=hasInfo||paused||boss||intro!==null||checkpointDialog!==null;
+ const soundNote=modalOpen?'':saved.status==='memory'?'El ajuste de sonido solo se aplica a esta sesión.':!volume?'':soundStatus==='unavailable'?'Este navegador no pudo iniciar el sonido.':soundStatus==='waiting'?'El sonido se activa al tocar un control.':'';
  // Assign the native property; the hosted React version drops boolean `inert` props.
  useEffect(()=>{
   for(const region of [headRef.current,consoleRef.current,mapControlRef.current])if(region)region.inert=modalOpen;
@@ -381,19 +430,25 @@ export function App(){
  }
  function closeHelp(){helpExit.current=true;setInfo(false);if(screen==='rules')setScreen('cover');}
  useEffect(()=>{
+  if(checkpointDialog){modalRef.current?.querySelector<HTMLElement>('.ba-checkpoint-cancel')?.focus();return;}
+  if(checkpointReturnFocus.current){checkpointReturnFocus.current=false;(document.querySelector<HTMLElement>(paused?'.ba-checkpoint-save':'.ba-checkpoint-delete')??document.getElementById('ba-selector-title'))?.focus();return;}
   if(hasInfo){modalRef.current?.querySelector<HTMLElement>('.ba-close')?.focus();return;}
   if(helpExit.current){
    helpExit.current=false;
    const opener=helpOpener.current;
    if(paused)modalRef.current?.querySelector<HTMLElement>('.ba-pause-help')?.focus();
-   else if(opener?.isConnected)opener.focus();
+   else if(opener?.isConnected)opener.focus();else document.querySelector<HTMLElement>('.ba-field-tabs .ba-help-pause')?.focus();
+  }else if(paused&&leaveCheck){modalRef.current?.querySelector<HTMLElement>('.ba-leave-stay')?.focus();}
+  else if(paused&&leaveExit.current){
+   leaveExit.current=false;
+   modalRef.current?.querySelector<HTMLElement>('.ba-leave-exit')?.focus();
   }else if(paused){modalRef.current?.querySelector<HTMLElement>(focusSelector)?.focus();}
   else if(pauseExit.current){
    pauseExit.current=false;
    const opener=pauseOpener.current;
    if(opener?.isConnected)opener.focus();else document.querySelector<HTMLElement>('.ba-help-pause')?.focus();
   }
- },[hasInfo,paused]);
+ },[hasInfo,paused,leaveCheck,checkpointDialog]);
  const bearing=radioAim?'Elige una defensa. El número indica cuántas acelera. · ½×':aim!==null?(target?(num?(comboNum?`Combo listo: ${comboNum} ${comboNum===1?'congelado':'congelados'} recibirá${comboNum===1?'':'n'} más daño.`:`${num} ${num===1?'blanco':'blancos'} en el radio · confirma el lanzamiento.`):'Sin blancos en el radio. Apunta a la columna.'): 'El tiempo va a la mitad al apuntar. Toca un grupo.'):sel!==null&&!t?(!coverage?'Esta defensa no alcanza el camino desde aquí. Elige otro puesto.':!upcoming?'Sin blancos en esta oleada. Puedes reservarlo para otro carril.':'Puesto seleccionado. Elige una carta o confirma.'):s.phase==='prep'?(!special&&map<3&&s.wave===1&&used<2?(used===0?'Elige Guardia y toca el puesto dorado. Confirma y pon otra defensa con tus suministros.':map===2?'La segunda oleada también entra por el atajo. Cúbrelo con el siguiente puesto dorado.':'Pon otra defensa si quieres. El siguiente puesto dorado cubre una curva.'):hint):s.reserve?'Batería activa: este primer poder cuesta 18 menos.':s.wave===2&&powersAllowed(s)&&!s.used.some(Boolean)?'Prueba Pulso y luego Cometa sobre el mismo grupo para hacer más daño.':'Usa la carga de maniobra cuando tengas a tiro el grupo que más te preocupe.';
  const tactics=tacticSpec(t);
  const maneuverSlots=s.towers.flatMap((tower,i)=>{const spec=tacticSpec(tower);return spec?[{i,spec,count:tacticTargets(s,i)}]:[];});
@@ -404,9 +459,15 @@ export function App(){
  const tacticalCount=sel===null?0: maneuverByPad.get(sel)?.count??0;
  const tacticStatus=s.phase!=='wave'?'Se usa en combate':s.tacticUsed?'Carga gastada hasta la próxima oleada':tacticalCount?`${tacticalCount} ${tacticalCount===1?'enemigo':'enemigos'} a tiro`:'Sin blancos a tiro';
  const h=s.hero,hs=heroSpec(h),heroLane=['izquierda','derecha'];
+ const quickManeuver=maneuverSlots.find(m=>m.i===sel&&m.count>0)??maneuverSlots.find(m=>m.count>0);
+ const quickHeroReady=heroAbilityReady(s);
+ const heroHint=!h?.id?'Sin héroe':h.level<2?'Nivel 2':h.target?'En camino':h.abilityCool>0?`${Math.ceil(h.abilityCool)} s`:quickHeroReady?'Lista':'Sin blancos';
+ const beaconHint=s.radioUsed?'Gastada':used?'Elige defensa':'Sin defensas';
+ const maneuverHint=s.tacticUsed?'Gastada':quickManeuver?`Puesto ${quickManeuver.i+1} · ${quickManeuver.count} a tiro`:maneuverSlots.length?'Sin blancos':'Mejora una defensa';
  const patrolStatus=h?(h.target?'En movimiento':h.to!==null?`En camino: ${heroLane[h.to]}`:h.lane===null?'En posición':`En ${heroLane[h.lane]}`):'';
  const bossPaths=boss?bossArrival(s):[],bossCount=bossPaths.reduce((n,p)=>n+p.count,0);
  function closeField(){setFieldPanel(null);requestAnimationFrame(()=>document.querySelector<HTMLElement>(`.ba-field-tabs button:nth-child(${fieldPanel==='heroes'?1:fieldPanel==='book'?2:3})`)?.focus({preventScroll:true}));}
+ function closeUpgrades(){setUpgradesOpen(false);requestAnimationFrame(()=>document.querySelector<HTMLElement>('.ba-upgrades-tab')?.focus());}
  function openField(panel:typeof fieldPanel){setUpgradesOpen(false);setFieldPanel(panel);sound('tap');}
  const saveCopy=(status:{status:string;ready:boolean},what:string)=>!status.ready?'Cargando…':status.status==='saved'?`${what} en este navegador.`:status.status==='saving'?'Guardando…':`${what} solo para esta sesión.`;
  const expandedResult=largeMap&&!hasFork;
@@ -422,6 +483,7 @@ export function App(){
  const undoBlock=s.relocation?relocationUndoBlock(s):null;
  const placement=enabled&&aim===null&&!radioAim&&sel!==null&&!t&&placing!==null&&footprint;
  function pause(activate=false){
+  setLeaveCheck(false);setCheckpointNote('');
   if(enabled){pauseOpener.current=document.activeElement as HTMLElement|null;setScreen('pause');audio.current?.silence();}
   else {pauseExit.current=true;setScreen('play');if(volume&&activate)void radio().enable();}
  }
@@ -439,19 +501,21 @@ export function App(){
  useEffect(()=>{setTyped(0);},[panelText]);
  useEffect(()=>{
   if(!intro||typed>=panelText.length)return;
+  if(calm)return;
   const t=setTimeout(()=>{setTyped(v=>Math.min(panelText.length,v+1));if(typed%4===3&&volume)radio().scratch();},22);
   return ()=>clearTimeout(t);
- },[intro,typed,panelText,volume]);
+ },[intro,typed,panelText,volume,calm]);
  const showEpilogue=screen==='won'&&scored&&!s.contract&&!siege&&!special&&map===CAMPAIGN_EPILOGUE.map;
  useEffect(()=>{if(showEpilogue)setTypedEp(0);},[showEpilogue]);
  useEffect(()=>{
   if(!showEpilogue||typedEp>=CAMPAIGN_EPILOGUE.text.length)return;
+  if(calm)return;
   const t=setTimeout(()=>{setTypedEp(v=>Math.min(CAMPAIGN_EPILOGUE.text.length,v+1));if(typedEp%4===3&&volume)radio().scratch();},22);
   return ()=>clearTimeout(t);
- },[showEpilogue,typedEp,volume]);
+ },[showEpilogue,typedEp,volume,calm]);
  function nextIntro(){
   if(!intro)return;
-  if(typed<panelText.length){setTyped(panelText.length);sound('tap');return;}
+  if(!calm&&typed<panelText.length){setTyped(panelText.length);sound('tap');return;}
   sound('tap');
   if(intro.index<intro.panels.length-1){setIntro({...intro,index:intro.index+1});requestAnimationFrame(()=>document.querySelector<HTMLElement>('.ba-intro-next')?.focus({preventScroll:true}));}
   else closeIntro();
@@ -461,20 +525,85 @@ export function App(){
  function closeMap(){setChosen(null);focusSelectorTitle();}
  function openSpecials(){setSpecials(true);setChosen(null);focusSelectorTitle();}
  function switchMode(next:boolean){setSpecials(false);setFree(next);setChosen(null);focusSelectorTitle();}
+ function askLeave(){leaveExit.current=false;setLeaveCheck(true);}
+ function closeLeaveCheck(){leaveExit.current=true;setLeaveCheck(false);}
+ function writeCheckpoint(prior:string|null,next:string|null){
+  let result='unavailable';
+  try{result=changeCheckpoint(window.localStorage,prior,next);}catch{}
+  const latest=getCheckpoint();if(latest.state!=='unavailable')setCheckpoint(latest);
+  return result;
+ }
+ function finishCheckpoint(){
+  const raw=continuedCheckpoint.current;if(raw===null)return;
+  continuedCheckpoint.current=null;
+  let result='unavailable';
+  try{result=finishStoredCheckpoint(window.localStorage,raw);}catch{}
+  setFinishedCheckpoint(result==='unavailable'?raw:null);
+  const latest=getCheckpoint();if(latest.state!=='unavailable')setCheckpoint(latest);
+ }
+ function retryCheckpointCleanup(prior:string){
+  const result=writeCheckpoint(prior,null);
+  if(result==='saved'){setFinishedCheckpoint(null);setCheckpointNote('Guardado borrado.');focusSelectorTitle();}
+  else if(result==='changed'){setFinishedCheckpoint(null);setCheckpointNote(checkpointConflict);focusSelectorTitle();}
+  else setCheckpointNote('No se pudo borrar el guardado. Puedes volver a intentarlo.');
+ }
+ function saveAndExit(prior?:string){
+  const latest=getCheckpoint();
+  if(latest.state==='unavailable'){setCheckpointNote('No se pudo acceder al guardado. La partida sigue en pausa.');return;}
+  if(prior===undefined&&latest.raw!==null&&latest.raw!==continuedCheckpoint.current){setCheckpoint(latest);setCheckpointDialog({kind:'replace',prior:latest.raw,description:latest.state==='ready'?`${latest.name}, oleada ${latest.run.wave} de ${latest.total}, se sustituirá por esta partida.`:'El guardado que no se puede leer se sustituirá por esta partida.'});return;}
+  const raw=encodeCheckpoint(model.current,{free,speed});
+  if(raw===null){setCheckpointDialog(null);setCheckpointNote('No se pudo guardar esta partida. Sigue en pausa y puedes reanudarla.');return;}
+  const result=writeCheckpoint(prior??latest.raw,raw);
+  setCheckpointDialog(null);
+  if(result!=='saved'){if(prior!==undefined)checkpointReturnFocus.current=true;setCheckpointNote(result==='changed'?checkpointConflict:'No se pudo guardar. La partida sigue en pausa.');return;}
+  audio.current?.silence();reset(0,false,false,false);setSpecials(false);setFree(false);setChosen(null);
+  setCheckpointNote('Partida guardada en este navegador.');
+  requestAnimationFrame(()=>document.querySelector<HTMLElement>('.ba-checkpoint-continue')?.focus());
+ }
+ function continueRun(){
+  const latest=getCheckpoint();setCheckpoint(latest);
+  if(latest.state!=='ready'||latest.raw!==checkpoint.raw||latest.raw===finishedCheckpoint){setCheckpointNote('El guardado cambió. Comprueba la partida antes de continuar.');return;}
+  const run=latest.run;setSpecials(false);setFree(latest.free);setChosen(run.map);
+  practiceSeed.current=null;prepSnapshot.current=structuredClone(run);
+  putRun(run,true);continuedCheckpoint.current=latest.raw;setSpeed(latest.speed);landPlay();
+ }
+ function askDeleteCheckpoint(){
+  const latest=getCheckpoint();setCheckpoint(latest);
+  if(typeof latest.raw!=='string'||latest.raw!==checkpoint.raw){setCheckpointNote('El guardado cambió. Comprueba la partida antes de borrarla.');return;}
+  setCheckpointDialog({kind:'delete',prior:latest.raw});
+ }
+ function cancelCheckpointDialog(){checkpointReturnFocus.current=true;setCheckpointDialog(null);}
+ function deleteCheckpoint(prior:string){
+  const result=writeCheckpoint(prior,null);setCheckpointDialog(null);
+  setCheckpointNote(result==='saved'?'Partida guardada borrada.':result==='changed'?'El guardado cambió. No se ha borrado.':'No se pudo borrar la partida guardada.');
+  if(result==='saved')focusSelectorTitle();else checkpointReturnFocus.current=true;
+ }
  function backToMenu(i=map){if(specialMission(i)){reset(0,false,false,false);openSpecials();}else{reset(i,false,false,false);openMap(i);}}
- return <main className="standalone-frame"><div className={`ba-wrap ba-mobile-preview${inGame?' ba-mobile-playing':''}`} data-map={inGame?map:undefined}><span ref={landingRef} className="ba-landing-anchor" aria-hidden="true"/><section className={`ba-game${inGame?' ba-live':''}${largeMap&&inGame?' ba-large-map':''}${largeMap&&enabled&&s.phase==='prep'?' ba-large-prep':''}`} aria-label="Bastión de Acero" onClickCapture={activateAudio} onKeyDown={e=>{if(e.key==='Escape'){if(boss){setBoss(false);requestAnimationFrame(()=>document.querySelector<HTMLElement>('.ba-launch')?.focus({preventScroll:true}));}else if(intro){closeIntro();}else if(hasInfo){closeHelp();}else if(paused){pause(e.nativeEvent.isTrusted);}else if(aim!==null||radioAim||heroAim){if(heroAim)finishHeroAim();else{endAim();setNotice('');}}else if(tractor){cancelTractor();}else if(isMovingTank){cancelTankMove();}else if(sel!==null){setSel(null);setNotice('');setSellCheck(false);}else if(enabled)pause();}}}>
-  <header className="ba-head" ref={headRef}><div className="ba-brand"><div className="ba-shield"><Icon name="crest"/></div><div><span>{inGame?mode:'DEFENSA DE DIORAMA'}</span><h1>{inGame?MAPS[map].name:'Bastión de Acero'}</h1></div></div><div className="ba-top"><button type="button" className="ba-round ba-sound-toggle" aria-describedby={soundNote?'ba-sound-note':undefined} aria-label={volume?'Silenciar':'Activar sonido'} disabled={!saved.ready} aria-pressed={volume} onClick={toggleSound}><Icon name={volume?'sound':'mute'}/></button><button type="button" className="ba-round ba-help-pause" aria-label={inGame?'Pausar':'Cómo jugar'} disabled={inGame&&(screen!=='play'||boss)} onClick={e=>inGame?pause():openHelp(e.currentTarget)}><Icon name={inGame?'pause':'book'}/></button></div></header>
+ return <main className="standalone-frame"><div className={`ba-wrap ba-mobile-preview${inGame?' ba-mobile-playing':''}`} data-map={inGame?map:undefined}><span ref={landingRef} className="ba-landing-anchor" aria-hidden="true"/><section className={`ba-game${inGame?' ba-live':''}${largeMap&&inGame?' ba-large-map':''}${largeMap&&enabled&&s.phase==='prep'?' ba-large-prep':''}`} aria-label="Bastión de Acero" onClickCapture={activateAudio} onKeyDown={e=>{if(e.key==='Escape'){if(checkpointDialog){cancelCheckpointDialog();}else if(boss){setBoss(false);requestAnimationFrame(()=>document.querySelector<HTMLElement>('.ba-launch')?.focus({preventScroll:true}));}else if(intro){closeIntro();}else if(hasInfo){closeHelp();}else if(paused&&leaveCheck){closeLeaveCheck();}else if(paused){pause(e.nativeEvent.isTrusted);}else if(aim!==null||radioAim||heroAim){if(heroAim)finishHeroAim();else if(radioAim)cancelBeacon();else{endAim();setNotice('');}}else if(tractor){cancelTractor();}else if(isMovingTank){cancelTankMove();}else if(sel!==null){setSel(null);setNotice('');setSellCheck(false);}else if(enabled)pause();}}}>
+  <header className="ba-head" ref={headRef}><div className="ba-brand"><div className="ba-shield"><Icon name="crest"/></div><div><span>{inGame?mode:'DEFENSA DE DIORAMA'}</span><h1>{inGame?MAPS[map].name:'Bastión de Acero'}</h1></div></div><div className="ba-top"><button type="button" className="ba-round ba-sound-toggle" aria-describedby={soundNote?'ba-sound-note':undefined} aria-label={volume?'Silenciar':'Activar sonido'} disabled={!saved.ready} aria-pressed={volume} onClick={toggleSound}><Icon name={volume?'sound':'mute'}/></button><button type="button" className="ba-round ba-help-pause" hidden={!inGame} aria-label={inGame?'Pausar':'Cómo jugar'} disabled={inGame&&(screen!=='play'||boss)} onClick={e=>inGame?pause():openHelp(e.currentTarget)}><Icon name={inGame?'pause':'book'}/></button></div></header>
   {soundNote&&<p className="ba-sound-note" id="ba-sound-note" role="status">{soundNote}</p>}
-  {screen==='cover'&&!fieldPanel&&<div className="ba-field-tabs" role="group" aria-label="Archivo del bastión"><button className="ba-btn" type="button" onClick={()=>openField('heroes')}>Héroes <small>{heroSpec({id:chosenHero}).name}</small></button><button className="ba-btn" type="button" onClick={()=>openField('book')}>Enciclopedia</button><button className="ba-btn" type="button" onClick={()=>openField('awards')}>Logros <small>{availableAwards.length}/{ACHIEVEMENTS.length}</small></button></div>}
   {screen==='cover'&&fieldPanel&&<FieldPanels kind={fieldPanel} close={closeField} selected={chosenHero} select={id=>{setHeroPick(id);sound('tap');}} ready={heroSave.ready} awards={availableAwards} saveMessage={fieldPanel==='awards'?saveCopy(awardSave,'Logros guardados'):saveCopy(heroSave,'Héroe elegido')}/>}
-  {screen==='cover'&&!fieldPanel&&<SaveTransfer onImport={importProgress} current={{hero:chosenHero,sound:volume,records,relay:bestRelay,awards:availableAwards,upgrades:meta}} ready={heroSave.ready&&saved.ready&&recordStatus.ready&&relayStatus.ready&&awardSave.ready&&metaStatus.ready}/> }
-  {screen==='cover'&&!fieldPanel&&<CampaignSelector free={free} specials={specials} openSpecials={openSpecials} switchMode={switchMode} chosen={chosen} openFreeMap={i=>{setFree(true);openMap(i);}} openMap={openMap} closeMap={closeMap} launch={launchMap} ready={heroSave.ready} progress={progress} records={records} storage={statusText} relay={{best:bestRelay,launch:launchRelay}} launchSpecial={launchSpecial} upgrades={{free:freePoints,open:()=>setUpgradesOpen(true)}}/>}
-  {screen==='cover'&&upgradesOpen&&<Upgrades meta={meta} points={points} medals={[medalCount,medalTotal]} onBuy={buyUpgrade} onUndo={undoUpgrade} onReset={resetUpgrades} onClose={()=>{setUpgradesOpen(false);requestAnimationFrame(()=>document.querySelector('.ba-upgrades-tab')?.scrollIntoView({block:'nearest'}));}} storage={upgradesStorage}/>}
-  <div className="ba-hud" hidden={screen==='cover'} tabIndex={-1} aria-label={`Preparación: ${MAPS[map].name} · ${mode}`}><div className="ba-stat ba-life" aria-label={`Base: ${s.hp} de ${s.maxHP}`}><Icon name="heart"/><div><small>BASTIÓN</small><strong>{s.hp}<em>/{s.maxHP}</em></strong></div></div><div className="ba-stat ba-money" aria-label={`Suministros: ${s.cash}. Nivel de envíos ${s.supplyLevel} de ${SUPPLY_MAX}.`}><SupplyCrate/><div><small>SUMINISTROS</small><strong>{s.cash}{inGame&&<em className="ba-supply-tier">Nv. {s.supplyLevel}</em>}</strong></div></div><div className="ba-stat ba-energy" aria-label={`Energía: ${Math.floor(s.energy)}`}><Icon name="bolt"/><div><small>ENERGÍA</small><strong>{Math.floor(s.energy)}<em>/100</em></strong></div><div className="ba-meter"><i style={{width:`${s.energy}%`}}/></div></div></div>
+
+  {screen==='cover'&&!fieldPanel&&<div inert={checkpointDialog!==null}>
+   {(finishedSlot||checkpoint.state==='ready'||checkpoint.state==='invalid')&&<section className="ba-checkpoint-card" aria-label="Partida guardada">
+    {finishedSlot?<><p role="status">{cleanupWarning}</p>{typeof checkpoint.raw==='string'&&<button type="button" className="ba-btn ba-checkpoint-retry" onClick={()=>retryCheckpointCleanup(checkpoint.raw!)}>Reintentar borrado</button>}</>:checkpoint.state==='ready'?<><strong>{checkpoint.name} · {checkpoint.label}</strong><p>Preparación · oleada {checkpoint.run.wave} de {checkpoint.total}</p><p>Solo en este navegador. No se incluye al trasladar progreso.</p><button type="button" className="ba-btn ba-gold ba-checkpoint-continue" onClick={continueRun}>Continuar partida</button></>:<p>No se puede leer la partida guardada en esta versión. Tus medallas y mejoras no cambian.</p>}
+    {!finishedSlot&&<button type="button" className="ba-btn ba-checkpoint-delete" onClick={askDeleteCheckpoint}>Borrar guardado</button>}
+   </section>}
+   {checkpointNote&&<p className="ba-checkpoint-note" role="status">{checkpointNote}</p>}
+  </div>}
+  {checkpointDialog?.kind==='delete'&&<div className="ba-overlay ba-checkpoint-screen" role="dialog" aria-modal="true" aria-labelledby="ba-delete-checkpoint" aria-describedby="ba-delete-checkpoint-note" ref={modalRef} onKeyDown={trapTab}><div className="ba-modal"><h2 id="ba-delete-checkpoint">¿Borrar el guardado?</h2><p id="ba-delete-checkpoint-note">Solo se borrará la partida guardada. Tus medallas y mejoras se conservan.</p><button type="button" className="ba-btn ba-gold ba-checkpoint-cancel" onClick={cancelCheckpointDialog}>Conservar guardado</button><button type="button" className="ba-btn ba-sell" onClick={()=>deleteCheckpoint(checkpointDialog.prior)}>Borrar la partida guardada</button></div></div>}
+  {screen==='cover'&&!fieldPanel&&<div className="ba-checkpoint-selector" inert={checkpointDialog!==null}><CampaignSelector free={free} specials={specials} openSpecials={openSpecials} switchMode={switchMode} chosen={chosen} openFreeMap={i=>{setFree(true);openMap(i);}} openMap={openMap} closeMap={closeMap} launch={launchMap} ready={heroSave.ready} progress={progress} records={records} storage={statusText} relay={{best:bestRelay,launch:launchRelay}} launchSpecial={launchSpecial} upgrades={{free:freePoints,open:()=>setUpgradesOpen(true)}}/></div>}
+  {screen==='cover'&&!fieldPanel&&<div inert={checkpointDialog!==null}>
+  <div className="ba-field-tabs" role="group" aria-label="Archivo del bastión"><button className="ba-btn" type="button" onClick={()=>openField('heroes')}>Héroes <small>{heroSpec({id:chosenHero}).name}</small></button><button className="ba-btn" type="button" onClick={()=>openField('book')}>Enciclopedia</button><button className="ba-btn" type="button" onClick={()=>openField('awards')}>Logros <small>{availableAwards.length}/{ACHIEVEMENTS.length}</small></button><button className="ba-btn ba-help-pause" type="button" onClick={e=>openHelp(e.currentTarget)}>Cómo jugar</button></div></div>}
+  {screen==='cover'&&!fieldPanel&&<div inert={checkpointDialog!==null}><SaveTransfer onImport={importProgress} current={{hero:chosenHero,sound:volume,records,relay:bestRelay,awards:availableAwards,upgrades:meta}} ready={heroSave.ready&&saved.ready&&recordStatus.ready&&relayStatus.ready&&awardSave.ready&&metaStatus.ready}/></div> }
+  {screen==='cover'&&upgradesOpen&&<Upgrades meta={meta} points={points} medals={[medalCount,medalTotal]} onBuy={buyUpgrade} onUndo={undoUpgrade} onReset={resetUpgrades} onClose={closeUpgrades} storage={upgradesStorage}/>}
+  <div className="ba-hud" hidden={!inGame} tabIndex={-1} aria-label={`Preparación: ${MAPS[map].name} · ${mode}`}><div className="ba-stat ba-life" aria-label={`Base: ${s.hp} de ${s.maxHP}. Blindaje: ${s.shield} puntos de daño.`}><Icon name="heart"/><div><small>BASTIÓN</small><strong>{s.hp}<em>/{s.maxHP}</em></strong>{s.shield>0&&<span className="ba-hud-armor" title={`${s.shield} puntos de blindaje`} aria-hidden="true"><Icon name="crest"/>{s.shield}</span>}</div></div><div className="ba-stat ba-money" aria-label={`Suministros: ${s.cash}. Nivel de envíos ${s.supplyLevel} de ${SUPPLY_MAX}.`}><SupplyCrate/><div><small>SUMINISTROS</small><strong>{s.cash}{inGame&&<em className="ba-supply-tier">Nv. {s.supplyLevel}</em>}</strong></div></div><div className="ba-stat ba-energy" aria-label={`Energía: ${Math.floor(s.energy)}`}><Icon name="bolt"/><div><small>ENERGÍA</small><strong>{Math.floor(s.energy)}<em>/100</em></strong></div><div className="ba-meter"><i style={{width:`${s.energy}%`}}/></div></div></div>
   {inGame&&<div className="ba-mobile-wave" tabIndex={-1} aria-label="Control de oleada">
-   <div className="ba-mobile-wave-name"><small>{s.phase==='prep'?'PREPARACIÓN':s.phase==='wave'?'EN COMBATE':'RESULTADO'} · {s.wave}/{cap}{s.phase==='wave'&&` · ${left} restantes`}</small><strong>{waveName}</strong>{enabled&&s.phase==='prep'&&!s.reward&&s.wave>=2&&s.wave<cap&&logisticsTrial(s)&&!s.practice&&<small className="ba-logistics-forecast">Reserva posible +{reserveBonus(s.cash)}</small>}</div>
+   <div className="ba-mobile-wave-name"><small>{s.phase==='prep'?'PREPARACIÓN':s.phase==='wave'?'EN COMBATE':'RESULTADO'} · {s.wave}/{cap}{s.phase==='wave'&&` · ${left} restantes`}{towerCap(s)<profile.pads.length&&` · Defensas ${used}/${towerCap(s)}`}</small><strong>{waveName}</strong>{enabled&&s.phase==='prep'&&!s.reward&&s.wave>=2&&s.wave<cap&&logisticsTrial(s)&&!s.practice&&<small className="ba-logistics-forecast">Reserva posible +{reserveBonus(s.cash)}</small>}</div>
    {enabled&&(s.phase==='prep'?!isMovingTank&&(s.reward&&!tractor||transmission)?<button type="button" className="ba-btn ba-gold" onClick={()=>setMobilePanel('orders')}>{s.reward?'Refuerzo':'Radio'}</button>:!tractor&&!isMovingTank&&<button type="button" className="ba-btn ba-gold ba-launch" onClick={()=>launch()}>{s.objective?'Empezar misión':'Empezar oleada'} <Icon name="play"/></button>:null)}
   </div>}
+  <div className="ba-battle-layout" hidden={!inGame}>
+  <div className="ba-arena-stack">
   {enabled&&s.objective&&<SpecialObjective run={s} onUse={i=>{if(useObjective(s,i)){sound('tap');update();}}}/>}
   {enabled&&s.convoy&&<div className="ba-convoy-strip" role="group" aria-label="Convoy Esperanza: estado y ruta del cruce">
    <div className="ba-convoy-trucks"><small>CONVOY</small><span aria-label={`${s.convoy.arrived} camiones llegados, ${s.convoy.destroyed} perdidos, ${s.convoy.trucks.length} en ruta`}>{[0,1,2].map(n=>{const rolling=s.convoy.trucks.some(t=>t.n===n);const state=s.convoy.outcomes[n]??(rolling?'run':'wait');return <i key={n} className={`ba-truck-${state}`}>{state==='ok'?'✓':state==='lost'?'✗':state==='run'?'▸':'·'}</i>;})}</span></div>
@@ -490,7 +619,7 @@ export function App(){
   }if(aim===null||!e.key.startsWith('Arrow'))return;e.preventDefault();setNotice('');const q=target??{x:worldLeft+W/2,y:H/2},k=e.key.slice(5);setTarget({x:clamp(q.x+(k==='Right'?24:k==='Left'?-24:0),worldLeft,worldLeft+W),y:clamp(q.y+(k==='Down'?24:k==='Up'?-24:0),0,H)});}} onPointerMove={e=>{if(e.pointerType==='mouse')hover.current=point(e);}} onPointerLeave={()=>{hover.current=null;}} onClick={e=>{if(!enabled||e.target!==board.current)return;if(heroAim)orderHero(point(e));else if(aim!==null){setNotice('');setTarget(point(e));sound('tap');}}}>
    <canvas ref={board} className="ba-world" aria-label={`Tablero: ${MAPS[map].name}. Las tropas rojas avanzan hasta el bastión azul.`} role="img"/>
    {heroAim&&heroPoint&&<span className="ba-hero-destination" aria-hidden="true" style={{left:`${(heroPoint.x-worldLeft)/W*100}%`,top:`${heroPoint.y/H*100}%`}}>✦</span>}
-   {enabled&&!heroAim&&aim===null&&profile.pads.map(([x,y],i)=><button type="button" key={i} aria-label={`Puesto ${i+1}${s.towers[i]?`: ${TOWERS[s.towers[i].kind].name}`:', vacío'}`} aria-pressed={(isMovingTank?tankFrom:tractor?(tractor.to??tractor.from):sel)===i} disabled={isMovingTank?!moveTargets.includes(i):tractor?(tractor.from===null?!tractorSources[i]:tractor.from!==i&&!moveTargets.includes(i)):radioAim&&!s.towers[i]} className={`ba-slot${isMovingTank?(moveTargets.includes(i)?' ba-tank-destination':tankFrom===i?' ba-tank-origin':''):''}${tractor?` ba-tractor-pad${tractor.from===i?' ba-tractor-origin':tractor.from!==null?' ba-tractor-dest':''}`:''}`} style={{left:`${(x-worldLeft)/W*100}%`,top:`${(y-7)/H*100}%`}} onClick={()=>slot(i)}>{(tractor||isMovingTank&&moveTargets.includes(i))&&<span className="ba-tractor-pad-number" aria-hidden="true">{i+1}</span>}{radioAim&&s.towers[i]&&<span aria-hidden="true">{radioTargets(s,i).length}</span>}{!radioAim&&!!maneuverByPad.get(i)?.count&&<span aria-hidden="true" className={`ba-tactic-marker${maneuverByPad.get(i)?.spec.veteran?' ba-tactic-veteran':''}`}>✦</span>}</button>)}
+   {enabled&&!heroAim&&aim===null&&profile.pads.map(([x,y],i)=><button type="button" key={i} aria-label={`Puesto ${i+1}${s.towers[i]?`: ${TOWERS[s.towers[i].kind].name}`:capped?' vacío · límite de defensas alcanzado':', vacío'}`} aria-pressed={(isMovingTank?tankFrom:tractor?(tractor.to??tractor.from):sel)===i} disabled={isMovingTank?!moveTargets.includes(i):tractor?(tractor.from===null?!tractorSources[i]:tractor.from!==i&&!moveTargets.includes(i)):radioAim&&!s.towers[i]} className={`ba-slot${isMovingTank?(moveTargets.includes(i)?' ba-tank-destination':tankFrom===i?' ba-tank-origin':''):''}${tractor?` ba-tractor-pad${tractor.from===i?' ba-tractor-origin':tractor.from!==null?' ba-tractor-dest':''}`:''}${capped&&!s.towers[i]?' ba-slot-capped':''}`} style={{left:`${(x-worldLeft)/W*100}%`,top:`${(y-7)/H*100}%`}} onClick={()=>slot(i)}>{(tractor||isMovingTank&&moveTargets.includes(i))&&<span className="ba-tractor-pad-number" aria-hidden="true">{i+1}</span>}{radioAim&&s.towers[i]&&<span aria-hidden="true">{radioTargets(s,i).length}</span>}{!radioAim&&!!maneuverByPad.get(i)?.count&&<span aria-hidden="true" className={`ba-tactic-marker${maneuverByPad.get(i)?.spec.veteran?' ba-tactic-veteran':''}`}>✦</span>}</button>)}
    {enabled&&!heroAim&&aim===null&&!radioAim&&devices.map((d,i)=><button key={d.name} type="button" className={`ba-device-pin${localCounts[i]?' ba-device-ready':''}${s.deviceUsed===i?' ba-device-spent':''}`} style={{left:`${(d.x-worldLeft)/W*100}%`,top:`${d.y/H*100}%`}} aria-label={`${d.name}: ${localCounts[i]?`${localCounts[i]} al alcance`:s.deviceUsed!==null?'carga gastada':s.phase==='prep'?'en espera':'sin blancos'}`} title={d.name} disabled={!localCounts[i]} onClick={()=>useMapDevice(i)}><span aria-hidden="true">{s.deviceUsed===i?'✓':d.kind==='hold'?'Ⅱ':'✦'}</span></button>)}
    {enabled&&!heroAim&&aim===null&&s.phase==='prep'&&profile.routes.map((p,i)=>s.convoy&&i<2?null:<button type="button" aria-label={`Ver ruta: ${entrances[map][i]}`} aria-pressed={focusLane===i} className={`ba-entry${focusLane===i?' ba-entry-focus':''}${lanes[i].some(Boolean)?'':' ba-entry-inactive'}`} key={i} style={{left:`clamp(15px, ${(p[0][0]-worldLeft)/W*100}%, calc(100% - 15px))`,...(p[0][1]>0?{top:`${p[0][1]/H*100}%`,borderTop:'1px solid #ffd18f',borderRadius:7}:{})}} onClick={()=>inspectLane(i)}>{p[0][1]<=0?'↓':p[0][0]<W/2+worldLeft?'→':'←'}</button>)}
    {enabled&&s.phase==='prep'&&focusLane!==null&&lanes[focusLane]&&<div className="ba-entry-tip" role="status"><b>{entrances[map][focusLane]}</b><small>{lanes[focusLane].flatMap((n,i)=>n?[`${n} ${n===1?EN[i].name:enemyPlurals[i]}`]:[]).join(' · ')||'Sin enemigos por aquí en esta oleada'}</small>{plan&&<span>{plan.lanes[focusLane]}</span>}{[7,6,5,3,2,4,1,0].filter(i=>lanes[focusLane][i]>0).slice(0,2).map(i=><span key={i}>{enemyPlurals[i]} · {i===7?'Tesla o Cuartel':i===6?'Tesla, Bazuca o Pulso':i===5?'Guardia o Tesla':i===3||i===2?'Tesla o Francotirador':i===4?(powersAllowed(s)?'Pulso o fuego concentrado':'Fuego concentrado'):i===1?'Guardia de Ráfaga o freno':towerAllowed(s,1)?'Guardia; Mortero si se agrupan':'Guardia'}</span>)}</div>}
@@ -507,41 +636,52 @@ export function App(){
      <h2 id="ba-intro-title" className="ba-intro-title">{MAPS[map].name}</h2>
      <div className="ba-vignette">
       <span className="ba-portrait">{intro.panels[intro.index].speaker.startsWith('Vera')?<VeraPortrait/>:<RadioPortrait tone={intro.panels[intro.index].speaker.startsWith('Transmisión')?'enemy':'ally'}/>}</span>
-      <p className="ba-bubble" onClick={nextIntro}><b className="ba-bubble-speaker">{intro.panels[intro.index].speaker}</b>{panelText.slice(0,typed)}{typed<panelText.length&&<span className="ba-caret" aria-hidden="true"/>}</p>
+      <p className="ba-bubble" onClick={nextIntro}><span className="ba-bubble-ghost" aria-hidden="true"><b className="ba-bubble-speaker">{intro.panels[intro.index].speaker}</b>{panelText}</span><span className="ba-bubble-live"><b className="ba-bubble-speaker">{intro.panels[intro.index].speaker}</b>{calm?panelText:panelText.slice(0,typed)}{!calm&&typed<panelText.length&&<span className="ba-caret" aria-hidden="true"/>}</span></p>
      </div>
     </div>
     {intro.panels.length>1&&<div className="ba-intro-dots" aria-label={`Viñeta ${intro.index+1} de ${intro.panels.length}`}>{intro.panels.map((_,i)=><span key={i} className={i===intro.index?'ba-on':''}/>)}</div>}
     <button type="button" className="ba-btn ba-gold ba-intro-next" onClick={nextIntro}>{intro.index<intro.panels.length-1?'Seguir leyendo':'Empezar misión'}</button>
     <button type="button" className="ba-btn ba-intro-skip" onClick={closeIntro}>Saltar la historia</button>
    </div></div>}
-   {boss&&<div className="ba-overlay ba-boss-overlay" role="dialog" aria-modal="true" aria-labelledby="ba-boss-title" onKeyDown={trapTab}><div className="ba-modal ba-boss-modal"><p className="ba-index">OLEADA {s.wave} · AMENAZA PESADA</p><FieldArt group="enemy" entry={3}/><h2 id="ba-boss-title">{bossCount===1?'Entra el Coloso':'Entran los Colosos'}</h2><ul>{bossPaths.map(p=><li key={p.name}>{p.name} · {p.count}</li>)}</ul><p>Ignoran a la patrulla. {map===4?'Aceleran a media vida. ':''}{powersAllowed(s)?'Guarda el Pulso para cuando estén a tiro.':'No hay poderes: concentra el fuego de Tesla y Guardia.'}</p><button type="button" className="ba-btn ba-gold ba-boss-start" onClick={()=>launch(true)}>Iniciar oleada</button><button type="button" className="ba-btn" onClick={()=>{setBoss(false);requestAnimationFrame(()=>document.querySelector<HTMLElement>('.ba-launch')?.focus({preventScroll:true}));}}>Seguir preparando</button></div></div>}
-   {paused&&!hasInfo&&<div className="ba-overlay" role="dialog" aria-modal="true" aria-labelledby="ba-pause-title" ref={modalRef} onKeyDown={trapTab}><div className="ba-modal"><p className="ba-index">PUESTO DE MANDO</p><h2 id="ba-pause-title">En pausa</h2><button type="button" className="ba-btn ba-gold" onClick={()=>pause(true)}>Reanudar</button><button type="button" className="ba-btn ba-pause-help" onClick={e=>openHelp(e.currentTarget)}>Cómo jugar</button><button type="button" className="ba-btn" onClick={()=>backToMenu()}>{fieldMission?'Misiones especiales':'Volver a la ficha'}</button></div></div>}
-   {(screen==='won'||screen==='lost')&&<div className="ba-overlay"><div className={`ba-modal ba-result${expandedResult?' ba-expanded-result':''}`} data-bastion-outcome={screen} role="region" aria-labelledby="ba-result-title" tabIndex={-1}><p className="ba-index">{MAPS[map].name} · {s.practice?'Práctica':mode}</p><h2 id="ba-result-title">{outcome?.title??(screen==='won'?(s.practice?'Oleada superada':s.convoy?'¡Llegó el convoy!':s.relay?'¡Relevo completado!':map===15?'¡Cae la Ciudadela del Eclipse!':'¡Bastión a salvo!'):s.convoy?'El convoy no llegó':'Cayó el bastión')}</h2>{expandedResult&&<div className="ba-result-primary">{retryResult}{returnResult}{practiceResult}{nextCampaignResult}</div>}<p>{outcome?.text??(s.practice?(screen==='won'?`Superaste la oleada ${s.wave} de ${cap} con ${s.hp}/${s.maxHP} de vida.`:`El bastión cayó al practicar la oleada ${s.wave} de ${cap}.`):<>{screen==='won'?`Conservaste ${s.hp}/${s.maxHP} de vida.`:`El bastión cayó en la oleada ${s.wave} de ${cap}.`} {s.kills} bajas, {s.leaks} enemigos colados.</>)}</p>{s.objective&&<p className="ba-practice-note">Misión especial: no cambia tu progreso de campaña.</p>}{s.practice&&<p className="ba-practice-note">Práctica de una sola oleada. No cambia medallas, puntos, logros ni experiencia guardada.</p>}{s.relay&&!s.practice&&screen==='won'&&<p className="ba-practice-note">Marca personal: {Math.min(s.leaks,bestRelay?.leaks??s.leaks)} fugas. Sin medallas ni puntos de mejora.</p>}{s.convoy&&!s.practice&&<p className="ba-practice-note">Misión especial: sin medallas ni puntos de mejora.</p>}{screen==='won'&&scored&&<div className="ba-medal-result" aria-label={`${medals(s)} de 3 medallas`}><strong>{symbols(medals(s))}</strong><small>Victoria · {s.hp>=Math.ceil(s.maxHP*.6)?'✓':'○'} ≥60% de vida · {medalGoal(s)?'✓':'○'} {stageGoal(s)}</small><small className="ba-result-storage" role="status">{statusText}</small></div>}{screen==='won'&&(winPoints.current?.points??0)>0&&<p className="ba-upgrade-note">★ +{winPoints.current!.points} {winPoints.current!.points===1?'punto':'puntos'} de mejora · gástalos en la sala de Mejoras</p>}{screen==='won'&&map===15&&!s.practice&&<p className="ba-practice-note">Con el pórtico asegurado, las antenas vuelven a transmitir. Los convoyes pueden cruzar detrás de ti: el frente queda abierto para el regreso.</p>}{!s.practice&&s.story?.log?.length>0&&<div className="ba-diary"><b>Diario de campaña</b>{s.story.log.map((e,i)=><p key={i}><small>Oleada {e.wave} · {e.speaker}:</small> {e.choice}</p>)}</div>}{showEpilogue&&<p className="ba-story-epilogue"><b>{CAMPAIGN_EPILOGUE.speaker}:</b> «{CAMPAIGN_EPILOGUE.text.slice(0,typedEp)}{typedEp<CAMPAIGN_EPILOGUE.text.length&&<span className="ba-caret" aria-hidden="true"/>}»</p>}{!s.practice&&(s.cleanWaves>0||s.comboBest>0)&&<p className="ba-record">{s.cleanWaves} {s.cleanWaves===1?'oleada':'oleadas'} sin fugas{s.comboBest>0?` · Mejor combo: ${s.comboBest}`:''}</p>}{screen==='lost'&&!s.objective&&<p className="ba-tip">{s.lastLeakType!=null?`${EN[s.lastLeakType].name} se coló${s.lastLeakLane!=null?` por ${entrances[map][s.lastLeakLane]}`:''} y quitó ${s.lastLeakDamage} ${s.lastLeakDamage===1?'punto':'puntos'} de vida${s.lastShieldUse?` (el blindaje absorbió ${s.lastShieldUse})`:''}. `:''}{hint}</p>}{!expandedResult&&nextCampaignResult}{!expandedResult&&<><div className="ba-result-actions">{retryResult}{practiceResult}</div>{returnResult}</>}</div></div>}
-   {hasInfo&&<div className="ba-overlay" role="dialog" aria-modal="true" aria-labelledby="ba-help-title" ref={modalRef} onKeyDown={trapTab}><div className="ba-modal"><button type="button" className="ba-round ba-close" aria-label="Cerrar ayuda" onClick={closeHelp}><Icon name="close"/></button><p className="ba-index">MANUAL DE BOLSILLO</p><h2 id="ba-help-title">Cómo jugar</h2><ol><li>Elige una carta y toca un puesto <b>+</b>. El círculo indica el alcance y la línea clara marca el tramo a tiro. Antes de gastar, mira el saldo que te quedará y por qué rutas puede actuar la defensa. Confirma para construir. Puedes deshacer la construcción sin perder suministros antes de empezar esa oleada.</li><li>Guardia contra tropas, Mortero contra grupos y Tesla contra blindados. Los élites resisten las ralentizaciones, pero el Pulso los congela igual. Toca una defensa para mejorarla. Tesla Cadena marca a los blancos secundarios para que Guardia y Mortero les hagan más daño básico. Abre el pronóstico para ver los puntos débiles de cada enemigo.</li><li>Toca una defensa y elige su objetivo. Una vez por oleada, pulsa Baliza y elige una defensa: acelera a las que estén cerca durante 7 s.</li><li>Cada mejora trae una maniobra distinta. Úsala en la ficha de la defensa o desde Maniobras. Entre todas comparten una carga por oleada, sin gastar energía. Al llegar a {MASTERY_DAMAGE} de daño real, esa defensa potencia su maniobra y puede elegir una doctrina entre oleadas. En la ficha puedes ver ventajas y costes de cada doctrina.</li><li>Entre oleadas, elige un refuerzo: suministros, batería, reparación, entrenamiento o chatarra. La Chatarra da 1 Acero, 1 Cobre y 1 Latón. Cada envío de suministros mejora el siguiente: {SUPPLY_PAYOUTS.map(n=>`+${n}`).join(' → ')}. Vuelves al nivel 1 al empezar cada partida.</li><li>Tras la primera oleada llega Acero y tras la segunda, Cobre. Luego se alternan. Entre oleadas, gasta 1 Acero para absorber los próximos 2 puntos de daño o instala 1 Cobre en una defensa para darle +14 de alcance. El Latón aumenta un 15% el daño de sus disparos básicos; no potencia la maniobra. En Resistencia recibes 1 Latón al entrar en la segunda fase. Los materiales no gastan suministros y se reinician en cada partida.</li><li>Durante la oleada, el tablero marca el mecanismo cuando tiene enemigos al alcance. Tócalo para activarlo. Solo hay un uso por oleada y no gasta energía.</li><li>Usa Héroe, Cometa y Pulso desde la parte de abajo. Abre Mandos y toca el pronóstico para ver por dónde entra el ataque. Arriba empieza la oleada. Separa dos dedos sobre el mapa para acercarte y arrastra para moverte. Toca la velocidad junto al zoom para elegir ×1, ×1,5, ×2 o ×0,5. Usa ×0,5 si necesitas más tiempo para reaccionar. Si pierdes, puedes practicar esa oleada sin cambiar tu progreso.</li><li>Congela con Pulso y lanza Cometa antes de que se descongelen. Al apuntar, el tiempo va a la mitad.</li><li>En campaña, la radio trae transmisiones: mensajes con dos opciones. Lo que eliges cambia la oleada (suministros, materiales o enemigos extra), y el pronóstico muestra la consecuencia antes de que empiece.</li><li>Elige un héroe en la Sala del Héroe. Pulsa «Mover» y toca el mapa. Hace daño para subir de nivel y desbloquea una habilidad al nivel 2. El Cuartel envía tres soldados a la ruta más cercana. Las Avispas los sobrevuelan: usa Guardia o Tesla.</li><li>En Paso Helado Normal, tras la primera oleada, el Tractor de campaña puede ocupar el lugar de tu refuerzo. Mueve una defensa que ya luchó a un puesto libre sin perder mejoras. Puedes deshacer el traslado antes de empezar la segunda oleada.</li></ol></div></div>}
+   {boss&&<div className="ba-overlay ba-boss-overlay" role="dialog" aria-modal="true" aria-labelledby="ba-boss-title" onKeyDown={trapTab}><div className="ba-modal ba-boss-modal"><div className="ba-boss-body" tabIndex={0} aria-label="Detalles de la amenaza"><p className="ba-index">OLEADA {s.wave} · AMENAZA PESADA</p><FieldArt group="enemy" entry={3}/><h2 id="ba-boss-title">{bossCount===1?'Entra el Coloso':'Entran los Colosos'}</h2><ul>{bossPaths.map(p=><li key={p.name}>{p.name} · {p.count}</li>)}</ul><p>Ignoran a la patrulla. {map===4?'Aceleran a media vida. ':''}{powersAllowed(s)?'Guarda el Pulso para cuando estén a tiro.':'No hay poderes: concentra el fuego de Tesla y Guardia.'}</p></div><div className="ba-boss-actions"><button type="button" className="ba-btn ba-gold ba-boss-start" onClick={()=>launch(true)}>Iniciar oleada</button><button type="button" className="ba-btn" onClick={()=>{setBoss(false);requestAnimationFrame(()=>document.querySelector<HTMLElement>('.ba-launch')?.focus({preventScroll:true}));}}>Seguir preparando</button></div></div></div>}
+   {paused&&!hasInfo&&<div className="ba-overlay ba-leave-overlay" role="dialog" aria-modal="true" aria-labelledby={checkpointDialog?'ba-replace-checkpoint':leaveCheck?'ba-leave-title':'ba-pause-title'} aria-describedby={checkpointDialog?'ba-replace-checkpoint-note':leaveCheck?'ba-leave-description':undefined} ref={modalRef} onKeyDown={trapTab}><div className="ba-modal">{checkpointDialog?.kind==='replace'?<React.Fragment key="replace"><h2 id="ba-replace-checkpoint">¿Reemplazar el guardado?</h2><p id="ba-replace-checkpoint-note">{checkpointDialog.description} Las medallas y mejoras se conservan.</p><button type="button" className="ba-btn ba-gold ba-checkpoint-cancel" onClick={cancelCheckpointDialog}>Volver a la pausa</button><button type="button" className="ba-btn ba-sell" onClick={()=>saveAndExit(checkpointDialog.prior)}>Reemplazar, guardar y salir</button></React.Fragment>:leaveCheck?<React.Fragment key="leave"><p className="ba-index">PUESTO DE MANDO</p><h2 id="ba-leave-title">¿Salir de la misión?</h2><p id="ba-leave-description">{continuedCheckpoint.current?'Se perderán los cambios desde el último guardado. ':'La partida en curso se perderá. '}Las medallas, mejoras y marcas que ya conseguiste se conservan.</p><button type="button" className="ba-btn ba-gold ba-leave-stay" onClick={closeLeaveCheck}>Volver a la pausa</button><button type="button" className="ba-btn ba-sell" onClick={()=>backToMenu()}>{continuedCheckpoint.current?'Salir sin guardar cambios':'Salir y perder la partida'}</button></React.Fragment>:<React.Fragment key="pause"><p className="ba-index">PUESTO DE MANDO</p><h2 id="ba-pause-title">En pausa</h2><button type="button" className="ba-btn ba-gold" onClick={()=>pause(true)}>Reanudar</button><button type="button" className="ba-btn ba-pause-help" onClick={e=>openHelp(e.currentTarget)}>Cómo jugar</button><button type="button" className="ba-btn ba-leave-exit" onClick={askLeave}>{fieldMission?'Misiones especiales':'Volver a la ficha'}</button>{canCheckpoint(s)?<button type="button" className="ba-btn ba-checkpoint-save" onClick={()=>saveAndExit()}>Guardar y salir</button>:<p>{checkpointRestriction}</p>}{checkpointNote&&<p role="status">{checkpointNote}</p>}</React.Fragment>}</div></div>}
+   {(screen==='won'||screen==='lost')&&<div className="ba-overlay"><div className={`ba-modal ba-result${expandedResult?' ba-expanded-result':''}`} data-bastion-outcome={screen} role="region" aria-labelledby="ba-result-title" tabIndex={-1}><p className="ba-index">{MAPS[map].name} · {s.practice?'Práctica':mode}</p><h2 id="ba-result-title">{outcome?.title??(screen==='won'?(s.practice?'Oleada superada':s.convoy?'¡Llegó el convoy!':s.relay?'¡Relevo completado!':map===15?'¡Cae la Ciudadela del Eclipse!':'¡Bastión a salvo!'):s.convoy?'El convoy no llegó':'Cayó el bastión')}</h2>{expandedResult&&<div className="ba-result-primary">{retryResult}{returnResult}{practiceResult}{nextCampaignResult}</div>}<p>{outcome?.text??(s.practice?(screen==='won'?`Superaste la oleada ${s.wave} de ${cap} con ${s.hp}/${s.maxHP} de vida.`:`El bastión cayó al practicar la oleada ${s.wave} de ${cap}.`):<>{screen==='won'?`Conservaste ${s.hp}/${s.maxHP} de vida.`:`El bastión cayó en la oleada ${s.wave} de ${cap}.`} {s.kills} bajas, {s.leaks} enemigos colados.</>)}</p>{finishedSlot&&<p role="status">{cleanupWarning} Puedes reintentar desde el mapa.</p>}{checkpointNote&&<p role="status">{checkpointNote}</p>}{s.objective&&<p className="ba-practice-note">Misión especial: no cambia tu progreso de campaña.</p>}{s.practice&&<p className="ba-practice-note">Práctica de una sola oleada. No cambia medallas, puntos, logros ni experiencia guardada.</p>}{s.relay&&!s.practice&&screen==='won'&&<p className="ba-practice-note">Marca personal: {Math.min(s.leaks,bestRelay?.leaks??s.leaks)} fugas. Sin medallas ni puntos de mejora.</p>}{s.convoy&&!s.practice&&<p className="ba-practice-note">Misión especial: sin medallas ni puntos de mejora.</p>}{screen==='won'&&scored&&<div className="ba-medal-result" aria-label={`${medals(s)} de 3 medallas`}><strong>{symbols(medals(s))}</strong><small>Victoria · {s.hp>=Math.ceil(s.maxHP*.6)?'✓':'○'} ≥60% de vida · {medalGoal(s)?'✓':'○'} {stageGoal(s)}</small><small className="ba-result-storage" role="status">{statusText}</small></div>}{screen==='won'&&(winPoints.current?.points??0)>0&&<p className="ba-upgrade-note">★ +{winPoints.current!.points} {winPoints.current!.points===1?'punto':'puntos'} de mejora · gástalos en la sala de Mejoras</p>}{screen==='won'&&map===15&&!s.practice&&<p className="ba-practice-note">Con el pórtico asegurado, las antenas vuelven a transmitir. Los convoyes pueden cruzar detrás de ti: el frente queda abierto para el regreso.</p>}{!s.practice&&s.story?.log?.length>0&&<div className="ba-diary"><b>Diario de campaña</b>{s.story.log.map((e,i)=><p key={i}><small>Oleada {e.wave} · {e.speaker}:</small> {e.choice}</p>)}</div>}{showEpilogue&&<p className="ba-story-epilogue"><b>{CAMPAIGN_EPILOGUE.speaker}:</b> «{calm?CAMPAIGN_EPILOGUE.text:CAMPAIGN_EPILOGUE.text.slice(0,typedEp)}{!calm&&typedEp<CAMPAIGN_EPILOGUE.text.length&&<span className="ba-caret" aria-hidden="true"/>}»</p>}{!s.practice&&(s.cleanWaves>0||s.comboBest>0)&&<p className="ba-record">{s.cleanWaves} {s.cleanWaves===1?'oleada':'oleadas'} sin fugas{s.comboBest>0?` · Mejor combo: ${s.comboBest}`:''}</p>}{screen==='lost'&&!s.objective&&<p className="ba-tip">{s.lastLeakType!=null?`${EN[s.lastLeakType].name} se coló${s.lastLeakLane!=null?` por ${entrances[map][s.lastLeakLane]}`:''} y quitó ${s.lastLeakDamage} ${s.lastLeakDamage===1?'punto':'puntos'} de vida${s.lastShieldUse?` (el blindaje absorbió ${s.lastShieldUse})`:''}. `:''}{hint}</p>}{!expandedResult&&nextCampaignResult}{!expandedResult&&<><div className="ba-result-actions">{retryResult}{practiceResult}</div>{returnResult}</>}</div></div>}
+
   </div>
+  </div>
+  <aside className="ba-side-rail" aria-label="Defensas y órdenes" inert={modalOpen}>
+   {enabled&&s.phase==='wave'&&aim===null&&!radioAim&&!heroAim&&<div className="ba-battle-strip" role="group" aria-label="Acciones rápidas de combate">
+    <button type="button" className="ba-btn ba-battle-hero" aria-disabled={!quickHeroReady} aria-label={`Habilidad de ${hs.name} · ${heroHint}`} onClick={useHeroAbility}><strong>Habilidad</strong><small>{heroHint}</small></button>
+    <button type="button" className="ba-btn ba-battle-beacon" aria-disabled={s.radioUsed||!used} aria-label={`Baliza · ${beaconHint}`} onClick={beginBeacon}><strong>Baliza</strong><small>{beaconHint}</small></button>
+    <button type="button" className="ba-btn ba-battle-maneuver" title={quickManeuver?.spec.name} data-ready={!s.tacticUsed&&!!quickManeuver} aria-disabled={s.tacticUsed||!quickManeuver} aria-label={`${!s.tacticUsed&&quickManeuver?quickManeuver.spec.name:'Maniobra'} · ${maneuverHint}`} onClick={()=>{if(quickManeuver)useTactic(quickManeuver.i);}}><strong>{!s.tacticUsed&&quickManeuver?quickManeuver.spec.name:'Maniobra'}</strong><small>{maneuverHint}</small></button>
+   </div>}
   {inGame&&enabled&&<div className="ba-mobile-dock" ref={dockRef}>
    <div className={`ba-mobile-context${heroAim?' ba-context-hero-aim':''}`}>
     <span aria-live="polite" id="ba-hero-instruction">{isMovingTank?'Toca un puesto marcado · sin coste':notice||(tractor?tractor.from===null?'Toca una defensa':tractor.to===null?'Toca un puesto libre':'Confirma el traslado':heroAim?<><b>Toca un punto del mapa</b><br/>{s.phase==='wave'?'Para mover al héroe · ½× al elegir':'Para mover al héroe'}</>:radioAim?'Toca una defensa':aim!==null?target?`${num} a tiro`:'Toca un grupo':sel!==null&&!t?placing===null?`Puesto ${sel+1} · Elige carta`:`${TOWERS[placing].name} · Puesto ${sel+1}${!upcoming&&coverage?' · Sin blancos esta oleada':''}`:placing!==null?'Toca un puesto libre':dialogue?<><b>{dialogue.speaker}</b> · {dialogue.text}</>:s.phase==='prep'?'Elige carta y toca un puesto':'Protege el bastión')}</span>
-    {isMovingTank?<button type="button" className="ba-btn ba-tank-cancel" onClick={cancelTankMove}>Cancelar</button>:tractor?<button type="button" className="ba-btn" onClick={cancelTractor}>Cancelar</button>:radioAim||aim!==null?<><button type="button" className="ba-btn" onClick={()=>{endAim();setNotice('');}}>Cancelar</button>{aim!==null&&target&&<button type="button" className="ba-btn ba-gold" disabled={!num} onClick={fire}>Lanzar</button>}</>:placement&&placing!==null?<><button type="button" className="ba-btn ba-mobile-cancel" aria-label="Cancelar construcción" onClick={()=>{setSel(null);setPlacing(null);}}><Icon name="close"/></button><button type="button" className="ba-btn ba-gold" disabled={!coverage||used>=towerCap(s)||s.cash<towerPrice(s,placing)} onClick={buy}>{!coverage?'Sin alcance':s.cash<towerPrice(s,placing)?'Sin suministros':`Construir · ${towerPrice(s,placing)}`}</button></>:<><button type="button" className="ba-btn ba-quick-hero" aria-pressed={heroAim} onClick={beginHeroMove}><span aria-hidden="true">✥</span> {heroAim?'Cancelar':'Héroe'}{!heroAim&&<small>Mover</small>}</button>{!heroAim&&<button type="button" className="ba-btn" onClick={()=>setMobilePanel('field')}>Mandos</button>}</>}
+    {isMovingTank?<button type="button" className="ba-btn ba-tank-cancel" onClick={cancelTankMove}>Cancelar</button>:tractor?<button type="button" className="ba-btn" onClick={cancelTractor}>Cancelar</button>:radioAim||aim!==null?<><button type="button" className="ba-btn" onClick={()=>{if(radioAim)cancelBeacon();else{endAim();setNotice('');}}}>Cancelar</button>{aim!==null&&target&&<button type="button" className="ba-btn ba-gold" disabled={!num} onClick={fire}>Lanzar</button>}</>:placement&&placing!==null?<><button type="button" className="ba-btn ba-mobile-cancel" aria-label="Cancelar construcción" onClick={()=>{setSel(null);setPlacing(null);}}><Icon name="close"/></button><button type="button" className="ba-btn ba-gold" disabled={blocker!==null} onClick={buy}>{blocker==='cap'?`Límite · ${used}/${towerCap(s)}`:blocker==='range'?'Sin alcance':blocker==='banned'?'Bloqueada':blocker==='cash'?'Sin suministros':`Construir · ${towerPrice(s,placing)}`}</button></>:<><button type="button" className="ba-btn ba-quick-hero" aria-pressed={heroAim} onClick={beginHeroMove}><span aria-hidden="true">✥</span> {heroAim?'Cancelar':'Héroe'}{!heroAim&&<small>Mover</small>}</button>{!heroAim&&<button type="button" className="ba-btn" onClick={()=>setMobilePanel('field')}>Mandos</button>}</>}
    </div>
    {placement&&proposal&&<section className="ba-site-preview" aria-label="Vista previa de construcción">
-    <p className="ba-site-price"><b>{proposal.remaining<0?`Faltan ${-proposal.remaining} suministros`:`Suministros: ${proposal.cash} → ${proposal.remaining}`}</b><span>{s.phase==='wave'&&s.supplyLog&&proposal.remaining>=0?`Reserva al cierre: +${reserveBonus(s.supplyLog.low)} → +${reserveBonus(s.supplyLog.low-towerPrice(s,placing!))}`:'Aún no has gastado'}</span></p>
+    <p className="ba-site-price"><b>{blocker==='cap'?`Límite de defensas: ${used}/${towerCap(s)}`:(blocker==='range'?'Este puesto no alcanza ningún camino':blocker==='cash'?`Faltan ${towerPrice(s,placing!)-s.cash} suministros`:proposal.remaining<0?`Faltan ${-proposal.remaining} suministros`:`Suministros: ${proposal.cash} → ${proposal.remaining}`)}</b><span>{s.phase==='wave'&&s.supplyLog&&proposal.remaining>=0?`Reserva al cierre: +${reserveBonus(s.supplyLog.low)} → +${reserveBonus(s.supplyLog.low-towerPrice(s,placing!))}`:'Aún no has gastado'}</span></p>
     {proposal.routes.length>0&&<div className="ba-site-routes">{proposal.routes.map(r=><span key={r.lane}><b>{entrances[map][r.lane]}</b><small>{r.percent===null?'Patrulla en esta ruta':`${r.percent}% del camino`}{s.phase==='prep'?` · ${r.count}/${r.arrivals} que puede atacar`:''}</small></span>)}</div>}
     {placing===3&&<p className="ba-site-note">3 soldados · no bloquean Avispas ni Colosos.</p>}
    </section>}
    {!tractor&&!isMovingTank&&<div className={`ba-deck${extra?' ba-deck-switch':''}${extra&&deckPage==='extra'?' ba-deck-extras':''}`} aria-label="Defensas y poderes">{deck.map((a,i)=>{
       const newDefense=i>=CORE_TOWERS&&i<towerCount;
       if(newDefense?(!extra||deckPage==='base'):(extra&&(deckPage==='extra'?i<CORE_TOWERS:i>=towerCount)))return null;
-      return <button type="button" title={i<towerCount?(a as any).role:(a as any).detail+(s.reserve?' · Batería activa':'')} disabled={!enabled||(i<towerCount?!towerAllowed(s,i):!powersAllowed(s)||s.phase!=='wave'||s.energy<powerCost(s,i-towerCount))} key={a.name} aria-label={`${a.name} · ${i<towerCount?towerAllowed(s,i)?towerPrice(s,i)+' suministros':'bloqueado':powerCost(s,i-towerCount)+' energía'}`} aria-pressed={enabled&&(i<towerCount?placing===i:aim===i-towerCount)} className={`ba-card ba-${kinds[i]} ${i>=towerCount&&s.reserve?'ba-discount':''} ${enabled&&(i<towerCount?s.cash<towerPrice(s,i):!powersAllowed(s)||s.phase!=='wave'||s.energy<powerCost(s,i-towerCount))?'ba-unready':''}`} onClick={()=>{selectCard(i);if(i>=towerCount)requestAnimationFrame(()=>document.querySelector<HTMLElement>('.ba-board')?.focus({preventScroll:true}));}}><Art kind={i}/><span className="ba-price">{i<towerCount?<SupplyCrate/>:<Icon name="bolt"/>}{i<towerCount?(towerAllowed(s,i)?towerPrice(s,i):'×'):powersAllowed(s)?powerCost(s,i-towerCount):'×'}</span><strong>{a.name}</strong><small>{i<towerCount&&!towerAllowed(s,i)?'Bloqueado':short[i]}</small></button>;})}
-      {extra&&<button type="button" className="ba-card ba-roster-toggle" onClick={()=>setDeckPage(deckPage==='base'?'extra':'base')} aria-label={deckPage==='base'?'Ver refuerzos: Ametrallador, Bazuca, Tanque y poderes':'Ver defensas básicas'}><span aria-hidden="true">⇄</span><strong>{deckPage==='base'?'Refuerzos':'Básicas'}</strong></button>}
+      return <button type="button" title={i<towerCount?(a as any).role:(a as any).detail+(s.reserve?' · Batería activa':'')} disabled={!enabled||(i<towerCount?!towerAllowed(s,i):!powersAllowed(s)||s.phase!=='wave'||s.energy<powerCost(s,i-towerCount))} key={a.name} aria-label={`${a.name} · ${i<towerCount?towerAllowed(s,i)?towerPrice(s,i)+' suministros':'bloqueado':powerCost(s,i-towerCount)+' energía'}`} aria-pressed={enabled&&(i<towerCount?placing===i:aim===i-towerCount)} className={`ba-card ba-${kinds[i]} ${i>=towerCount&&s.reserve?'ba-discount':''} ${enabled&&(i<towerCount?placing===i:aim===i-towerCount)?'ba-card-selected':''} ${enabled&&(i<towerCount?s.cash<towerPrice(s,i):!powersAllowed(s)||s.phase!=='wave'||s.energy<powerCost(s,i-towerCount))?'ba-unready':''}`} onClick={()=>{selectCard(i);if(i>=towerCount)requestAnimationFrame(()=>document.querySelector<HTMLElement>('.ba-board')?.focus({preventScroll:true}));}}><Art kind={i}/><span className="ba-price">{i<towerCount?<SupplyCrate/>:<Icon name="bolt"/>}{i<towerCount?(towerAllowed(s,i)?towerPrice(s,i):'×'):powersAllowed(s)?powerCost(s,i-towerCount):'×'}</span><strong>{a.name}</strong><span className="ba-card-selected-mark" aria-hidden="true">✓</span><small>{i<towerCount&&!towerAllowed(s,i)?'Bloqueado':short[i]}</small></button>;})}
+      {extra&&<button type="button" className="ba-card ba-roster-toggle" onClick={()=>setDeckPage(deckPage==='base'?'extra':'base')} aria-pressed={deckPage==='extra'} aria-label={deckPage==='base'?'Ver refuerzos: Ametrallador, Bazuca, Tanque y poderes':'Ver defensas básicas'}><span aria-hidden="true">⇄</span><strong>{deckPage==='base'?'Refuerzos':'Básicas'}</strong></button>}
    </div>}
   </div>}
+  {enabled&&t&&t.kind!==3&&t.kind!==GUNNER&&t.kind!==ROCKET&&<section className="ba-desktop-forecast" aria-label="Órdenes de tiro"><h2>Orden de tiro · {TOWERS[t.kind].name}</h2><button type="button" className="ba-btn" onClick={()=>setMobilePanel('tower')}>Ficha de la defensa</button>{ORDERS.map((o,i)=><button key={o.name} type="button" className="ba-btn" aria-pressed={t.order===i} title={o.detail} onClick={()=>{if(sel!==null&&order(s,sel,i)){sound('tap');update();}}}>{o.name}</button>)}</section>}
+  {enabled&&s.phase==='prep'&&activeLanes.length>0&&<section className="ba-desktop-forecast" aria-label="Pronóstico de oleada"><h2>Próxima oleada</h2>{activeLanes.map(i=><button key={i} type="button" className="ba-btn" aria-pressed={focusLane===i} onClick={()=>inspectLane(i)}>{entrances[map][i]} · {lanes[i].reduce((a,b)=>a+b,0)} enemigos</button>)}</section>}
+  </aside></div>
+   {hasInfo&&<div className="ba-overlay ba-pocket-overlay" role="dialog" aria-modal="true" aria-labelledby="ba-help-title" ref={modalRef} onKeyDown={trapTab}><div className="ba-modal"><button type="button" className="ba-round ba-close" aria-label="Cerrar ayuda" onClick={closeHelp}><Icon name="close"/></button><p className="ba-index">MANUAL DE BOLSILLO</p><h2 id="ba-help-title">Cómo jugar</h2><div className="ba-pocket-steps"><section><b>1 · Construir</b><p>Elige una carta, toca un puesto + y confirma. Revisa el alcance, las rutas y el saldo antes de gastar.</p></section><section><b>2 · Leer la oleada</b><p>Abre el pronóstico para ver por dónde entran. Guarda las acciones rápidas para cuando haya blancos a tiro.</p></section><section><b>3 · Guardar</b><p>Entre oleadas, abre Pausa → Guardar y salir. Desde el menú elige Continuar partida en este navegador.</p></section></div><details className="ba-pocket-detail"><summary>Reglas detalladas</summary><p><b>Guardar una partida:</b> no hay guardado automático. En la preparación entre oleadas de los mapas de campaña y Cuenca del Cruce, abre Pausa y pulsa «Guardar y salir». Luego elige «Continuar partida». Se guarda solo en este navegador y no se incluye en «Trasladar progreso».</p><ol><li>Elige una carta y toca un puesto <b>+</b>. El círculo indica el alcance y la línea clara marca el tramo a tiro. Antes de gastar, mira el saldo que te quedará y por qué rutas puede actuar la defensa. Confirma para construir. Puedes deshacer la construcción sin perder suministros antes de empezar esa oleada.</li><li>Guardia contra tropas, Mortero contra grupos y Tesla contra blindados. Los élites resisten las ralentizaciones, pero el Pulso los congela igual. Toca una defensa para mejorarla. Tesla Cadena marca a los blancos secundarios para que Guardia y Mortero les hagan más daño básico. Abre el pronóstico para ver los puntos débiles de cada enemigo.</li><li>Toca una defensa y elige su objetivo. Una vez por oleada, pulsa Baliza y elige una defensa: acelera a las que estén cerca durante 7 s.</li><li>Cada mejora trae una maniobra distinta. Úsala en la ficha de la defensa o desde Maniobras. Entre todas comparten una carga por oleada, sin gastar energía. Al llegar a {MASTERY_DAMAGE} de daño real, esa defensa potencia su maniobra y puede elegir una doctrina entre oleadas. En la ficha puedes ver ventajas y costes de cada doctrina.</li><li>Entre oleadas, elige un refuerzo: suministros, batería, reparación, entrenamiento o chatarra. La Chatarra da 1 Acero, 1 Cobre y 1 Latón. Cada envío de suministros mejora el siguiente: {SUPPLY_PAYOUTS.map(n=>`+${n}`).join(' → ')}. Vuelves al nivel 1 al empezar cada partida.</li><li>Tras la primera oleada llega Acero y tras la segunda, Cobre. Luego se alternan. Entre oleadas, gasta 1 Acero para absorber los próximos 2 puntos de daño o instala 1 Cobre en una defensa para darle +14 de alcance. El Latón aumenta un 15% el daño de sus disparos básicos; no potencia la maniobra. En Resistencia recibes 1 Latón al entrar en la segunda fase. Los materiales no gastan suministros y se reinician en cada partida.</li><li>Durante la oleada, el tablero marca el mecanismo cuando tiene enemigos al alcance. Tócalo para activarlo. Solo hay un uso por oleada y no gasta energía.</li><li>Usa Héroe, Cometa y Pulso desde la parte de abajo. Abre Mandos y toca el pronóstico para ver por dónde entra el ataque. Arriba empieza la oleada. Separa dos dedos sobre el mapa para acercarte y arrastra para moverte. Toca la velocidad junto al zoom para elegir ×1, ×1,5, ×2 o ×0,5. Usa ×0,5 si necesitas más tiempo para reaccionar. Si pierdes, puedes practicar esa oleada sin cambiar tu progreso.</li><li>Congela con Pulso y lanza Cometa antes de que se descongelen. Al apuntar, el tiempo va a la mitad.</li><li>En campaña, la radio trae transmisiones: mensajes con dos opciones. Lo que eliges cambia la oleada (suministros, materiales o enemigos extra), y el pronóstico muestra la consecuencia antes de que empiece.</li><li>Elige un héroe en la Sala del Héroe. Pulsa «Mover» y toca el mapa. Hace daño para subir de nivel y desbloquea una habilidad al nivel 2. El Cuartel envía tres soldados a la ruta más cercana. Las Avispas los sobrevuelan: usa Guardia o Tesla.</li><li>En Paso Helado Normal, tras la primera oleada, el Tractor de campaña puede ocupar el lugar de tu refuerzo. Mueve una defensa que ya luchó a un puesto libre sin perder mejoras. Puedes deshacer el traslado antes de empezar la segunda oleada.</li></ol></details></div></div>}
   <dialog className="ba-mobile-dialog" ref={mobileDetails} onCancel={e=>{e.preventDefault();setMobilePanel(null);}} onKeyDown={e=>{if(e.key==='Escape')e.stopPropagation();}} aria-labelledby="ba-mobile-dialog-title">
    <div className="ba-mobile-dialog-top"><h2 id="ba-mobile-dialog-title">{mobilePanel==='tower'?'Defensa':mobilePanel==='orders'?'Órdenes de campo':'Mandos de campo'}</h2><button type="button" className="ba-round" aria-label="Cerrar panel" onClick={()=>setMobilePanel(null)}><Icon name="close"/></button></div>
    <div className="ba-console" ref={consoleRef} data-panel={mobilePanel}>
    {enabled&&s.phase==='prep'&&activeLanes.length>0&&<div className="ba-forecast-dock ba-mobile-forecast" role="group" aria-label="Pronóstico por entrada">{activeLanes.map(i=><button key={i} type="button" className="ba-btn" aria-pressed={focusLane===i} onClick={()=>inspectLane(i)}>{entrances[map][i]} · {lanes[i].reduce((a,b)=>a+b,0)}</button>)}</div>}
    {enabled&&s.phase==='prep'&&plan&&<div className="ba-map-plan"><strong>{plan.title}</strong><p>{oasisChoice?'La válvula frena la serpentina. La carga daña a los que se adelanten por el atajo. Comparten una carga por oleada.':plan.choice}</p></div>}
-   {enabled&&<div className="ba-mobile-menu"><button type="button" className="ba-btn" disabled={!heroAbilityReady(s)} onClick={()=>{if(heroAbility(s)){sound(s.hero?.id==='remache'?'demolition':s.hero?.id==='aguja'?'pulse':'hero');update();setMobilePanel(null);}}}>Habilidad · {hs.name}</button>{s.phase==='wave'&&<button type="button" className="ba-btn" disabled={s.radioUsed||used===0} onClick={()=>{endAim();setSel(null);setPlacing(null);setRadioAim(true);setMobilePanel(null);}}>Baliza</button>}</div>}
+   {enabled&&<div className="ba-mobile-menu"><button type="button" className="ba-btn" disabled={!heroAbilityReady(s)} onClick={useHeroAbility}>Habilidad · {hs.name}</button>{s.phase==='wave'&&<button type="button" className="ba-btn" disabled={s.radioUsed||used===0} onClick={beginBeacon}>Baliza</button>}</div>}
       {hasFork&&s.phase==='prep'&&<div className="ba-fork-choice" role="group" aria-label="Desviar a los enemigos del cruce central"><b>Cruce central</b>{FORK_NAMES.map((name,i)=><button key={name} type="button" className="ba-btn ba-road-choice" aria-label={name} aria-describedby={`ba-road-${i}`} aria-pressed={s.fork===i} disabled={s.practice} onClick={()=>{if(chooseFork(s,i)){setFocusLane(1);camera.reset();setMobilePanel(null);sound('tap');update();}}}><strong>{name}</strong><small id={`ba-road-${i}`}>{i===0?'Oeste · frena con compuerta':'Este · golpea con grúa'}</small></button>)}</div>}
    {enabled&&s.phase==='wave'&&aim===null&&!radioAim&&!heroAim&&maneuverSlots.length>0&&<section className="ba-quick-maneuvers" aria-label="Maniobras de combate">
     <div className="ba-quick-maneuvers-head"><strong>Maniobras</strong><small className={`ba-charge${s.tacticUsed?' ba-charge-off':''}`}><Icon name="bolt"/>{s.tacticUsed?'0/1 · gastada':'1/1 · lista'}</small></div>
@@ -627,7 +767,7 @@ export function App(){
 <p><a href="https://kingdomrushtd.fandom.com/wiki/Campaign">Kingdom Rush 5: Alliance</a> no estira el nivel base: al superarlo abre su versión Heroica (6 oleadas con mejora limitada) y su desafío Iron (una sola oleada larga, una vida y torres capadas). Una misión de campaña ronda las 8 oleadas (<a href="https://kingdomrushtd.fandom.com/wiki/The_Guardian_Gate">ejemplo con las composiciones</a>).</p>
 <p><a href="https://www.bloonswiki.com/Difficulty">Bloons TD 6</a> sí estira el mismo mapa: 40 rondas en Fácil, 60 en Medio y 80 en Difícil, y por encima añade modos con reglas propias como Half Cash o CHIMPS.</p>
 <p><a href="https://infinitode-2.fandom.com/wiki/Mode">Infinitode 2</a> deja adelantar oleadas y reserva su modo Endless para quien llega al nivel 5.8; sus marcadores endless se limitan a 45 minutos por partida.</p>
-<p>En Normal hay 7–8 oleadas por misión, sin contar Juego libre. El objetivo de ritmo es de 5–6 minutos a ×1 contando la preparación entre oleadas. No hay esperas obligatorias: la duración cambia según cómo prepares las defensas y cuánto tardes en decidir.</p>
+<p>En Normal hay {normalWaveRange} oleadas por misión de campaña. La ficha de cada misión muestra el número exacto antes de entrar. No hay esperas obligatorias: la duración cambia según cómo prepares las defensas y cuánto tardes en decidir.</p>
 <p>Resistencia mantiene su propio recorrido de 8–14 oleadas en dos fases. Al pasar a la Fase 2, conservas tus defensas, materiales y mejoras. Los accesos cambian en mapas con varias entradas; Puente Verde conserva su único acceso. Todos los mapas reciben escoltas élite y un Coloso extra en el cierre. Los envíos de suministros suben a los niveles 6 y 7 (+78 y +94) y la Chatarra da +1 de cada material, incluido el nuevo Latón (+15% de daño en una torre).</p>
 <h3>Qué tiene sentido al rejugar</h3>
 <p>En los foros hay jugadores que <a href="https://www.reddit.com/r/kingdomrush/comments/1iqtaz1/kingdom_rush_5_replayability/">vuelven por los retos y las reglas</a> y otros que dicen que <a href="https://www.reddit.com/r/btd6/comments/1en9l47/hot_take_most_of_the_game_takes_too_long_to_play/">las rondas largas pesan cuando ya está todo decidido</a>. Son opiniones, no una encuesta. Cada ficha separa los retos cortos de Resistencia y te dice el número de oleadas y la regla antes de entrar. Ninguno es un paso obligatorio para seguir la ruta.</p>

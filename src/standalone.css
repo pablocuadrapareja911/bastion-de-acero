@@ -80,3 +80,90 @@ body {
   border-radius: 8px;
   background: radial-gradient(ellipse at 50% 42%, #f8f1dc, #c7bb9b);
 }
+.ba-battle-layout[hidden]{display:none}
+.ba-desktop-forecast{display:none}
+.ba-mobile-preview .ba-rim>.ba-overlay.ba-boss-overlay{padding:5px;overflow:hidden}
+.ba-boss-modal{display:flex;flex-direction:column;overflow:hidden;padding:8px}
+.ba-boss-body{min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.ba-boss-actions{flex:none;padding-top:3px;background:#223543;border-top:1px solid #8b938552}
+.ba-boss-actions .ba-btn{min-height:44px}
+.ba-battle-strip .ba-btn strong{white-space:nowrap}
+.ba-battle-strip .ba-btn[aria-disabled=false] strong::before{content:'◆ ';color:#ffe5a2;font-size:.78em}
+.ba-battle-strip .ba-btn[aria-label*="Gastada"] strong::before{content:'✓ ';color:#c1d7dc}
+.standalone-frame .ba-mobile-dock .ba-card.ba-roster-toggle{background:#273945;color:#e2eced;border-style:dashed;border-color:#91aeb7;box-shadow:none}
+.standalone-frame .ba-mobile-dock .ba-card.ba-roster-toggle[aria-pressed=true]{border-style:solid;box-shadow:inset 0 0 0 1px #adcbd4}
+@media(max-width:510px) and (orientation:portrait){
+ .ba-battle-strip .ba-btn small{white-space:nowrap;font-size:clamp(9px,2.8vw,11px)}
+ .ba-wrap .ba-objective-five-crates{margin:0;padding:3px 5px;border-radius:5px}
+ .ba-objective-five-crates .ba-objective-head{min-height:0;margin:0;gap:3px}
+ .ba-objective-five-crates .ba-objective-head small,.ba-objective-five-crates>p{display:none}
+ .ba-objective-five-crates .ba-objective-head strong{font-size:12px}
+ .ba-wrap .ba-crate-sites{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+ .ba-wrap .ba-crate-sites .ba-btn{min-height:44px;padding:2px 1px;gap:0}
+ .ba-wrap .ba-crate-sites .ba-btn span{font-size:8px;line-height:1.1}
+ .ba-wrap .ba-crate-sites .ba-btn img{width:23px;height:16px}
+ .ba-wrap .ba-crate-sites .ba-btn strong{font-size:8px;line-height:1.05}
+}
+@media(min-width:960px) and (pointer:fine){
+ .standalone-frame .ba-wrap.ba-mobile-playing{max-width:1190px}
+ .ba-battle-layout:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(305px,360px);align-items:start;gap:12px;padding:8px}
+ .ba-arena-stack,.ba-side-rail{min-width:0}
+ .ba-side-rail{display:grid;gap:6px;position:sticky;top:8px}
+ .ba-desktop-forecast{display:flex;flex-wrap:wrap;gap:5px;padding:10px;background:#22383d;border:1px solid #69816e;border-radius:8px}
+ .ba-desktop-forecast h2{width:100%;font-size:15px;margin:0 0 3px}
+ .ba-side-rail .ba-mobile-dock .ba-card{min-height:65px}
+}
+.ba-pocket-overlay{position:fixed;inset:0;z-index:45;padding:12px;overflow:auto;touch-action:pan-y}
+.ba-pocket-overlay .ba-modal{max-height:calc(100dvh - 24px);overflow:auto;text-align:left}
+.ba-pocket-steps{display:grid;gap:6px}
+.ba-pocket-steps section{padding:6px 8px;background:#273c48;border-left:3px solid #dfc284;border-radius:6px}
+.ba-pocket-steps p,.ba-upgrade-rules p,.ba-sheet-hint>p{margin:4px 0!important}
+.ba-pocket-detail summary,.ba-upgrade-rules summary{cursor:pointer;min-height:44px;padding:10px 2px;color:#ffdf96;font-weight:700}
+.ba-pocket-detail summary:focus-visible,.ba-upgrade-rules summary:focus-visible{outline:2px solid #ffe5a2}
+.ba-next-card.ba-next-card{grid-template-columns:64px minmax(0,1fr) auto;position:relative}
+.ba-map-thumbnail{display:block;width:100%;height:auto;border-radius:5px;background:#222d22;box-shadow:0 0 0 1px #07192276}
+.ba-route-node.ba-route-node{grid-template-columns:52px minmax(0,1fr) auto}
+.ba-mission-banner .ba-map-thumbnail,.ba-relay-card .ba-map-thumbnail{width:min(100%,168px);margin:0 0 7px auto;float:right}
+.ba-mission-banner .ba-map-thumbnail{margin-left:10px;width:min(40%,152px)}
+.ba-mission-banner::after,.ba-relay-card::after{content:'';display:block;clear:both}
+.standalone-frame .ba-book-plate .ba-file-art,.standalone-frame .ba-book-plate[data-plate="enemy"] .ba-file-art{width:min(100%,152px);height:auto}
+.standalone-frame .ba-book-page{grid-template-columns:minmax(100px,1fr) minmax(0,1.45fr)}
+.standalone-frame .ba-roster article{grid-template-columns:minmax(68px,22%) minmax(0,1fr)}
+.standalone-frame .ba-roster article .ba-file-art{width:100%;height:auto}
+.ba-upgrades .ba-node{display:grid;justify-items:center;align-content:center;gap:2px;min-height:70px;height:auto;padding:4px;line-height:1.05;text-align:center}
+.ba-upgrades .ba-node-icon{position:static;line-height:1;font-size:20px}
+.ba-node-name{font-size:clamp(8px,2.5vw,11px);overflow-wrap:anywhere;max-width:100%}
+.ba-node-status{font-size:9px;color:#e9dbb8}
+.ba-upgrades .ba-node-open{border-style:solid}.ba-upgrades .ba-node-owned{border-style:double}.ba-upgrades .ba-node-locked{border-style:dashed}
+.ba-next-card .ba-node,.ba-route-node .ba-node{display:inline;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ba-route-node{position:relative}
+.ba-head .ba-help-pause[hidden]{display:none}
+.ba-mobile-preview .ba-rim>.ba-overlay.ba-boss-overlay{position:fixed;inset:0;z-index:40}
+.ba-wrap .ba-boss-modal{max-height:min(500px,calc(100dvh - 18px));overflow:hidden}
+.ba-card-selected-mark{display:none}
+.ba-card-selected .ba-card-selected-mark{display:block;position:absolute;top:2px;left:2px;color:#142b35;background:#f9e4aa;font-weight:900;border-radius:3px;padding:0 3px;font-size:10px}
+.ba-crate-abbr{display:none}
+.ba-battle-strip .ba-battle-maneuver[data-ready=true] strong{font-size:clamp(8.5px,2.45vw,10px);white-space:normal;overflow-wrap:normal;line-height:1.07}
+@media(max-width:360px){.ba-crate-abbr{display:block}.ba-crate-label{display:none}.ba-wrap .ba-crate-sites .ba-btn strong{font-size:9px;white-space:nowrap}.ba-wrap .ba-crate-sites .ba-btn span{font-size:8px}}
+@media(min-width:960px) and (pointer:fine){
+ .ba-mobile-playing .ba-rim[data-ba-wide]{--ba-desk-height:clamp(475px,calc(100dvh - 175px),735px);max-width:calc(var(--ba-desk-height)*var(--ba-board-width)/var(--ba-board-height) + 8px)}
+ .ba-mobile-playing .ba-rim[data-ba-wide] .ba-sector-view{aspect-ratio:var(--ba-board-width)/var(--ba-board-height);height:auto}
+ .ba-mobile-playing .ba-rim:not([data-ba-wide]) .ba-sector-view{--ba-arena-h:clamp(475px,calc(100dvh - 175px),735px)!important}
+ .ba-desktop-forecast .ba-btn{min-height:44px}
+}
+.ba-upgrades .ba-node{width:min(100%,84px);border-radius:10px}
+.ba-upgrades .ba-node-locked{filter:none;background:#293741;border-color:#81919c;color:#f1e5cc}
+.ba-upgrades .ba-node-open,.ba-upgrades .ba-node-owned,.ba-upgrades .ba-node-open .ba-node-status,.ba-upgrades .ba-node-owned .ba-node-status{color:#38240f}
+.ba-upgrades .ba-upgrade-rules summary{color:#4e341b}
+.ba-upgrades .ba-node-lock,.ba-upgrades .ba-node-check{top:3px;right:4px;bottom:auto}
+.standalone-frame .ba-book-page{grid-template-columns:minmax(110px,1fr) minmax(0,1.25fr)}
+.standalone-frame .ba-book-plate{width:100%}
+.standalone-frame .ba-book-plate .ba-file-art,.standalone-frame .ba-book-plate[data-plate="enemy"] .ba-file-art{width:min(100%,152px);max-width:none}
+
+/* Move direct actions ahead of the arena only when a short portrait screen needs it. */
+@media(max-width:510px) and (max-height:640px) and (orientation:portrait){
+ .ba-battle-layout:not([hidden]){display:flex;flex-direction:column}
+ .ba-side-rail{display:contents}
+ .ba-battle-layout .ba-battle-strip{order:-1;margin:0;padding:2px 6px;background:#182b31}
+}
+.ba-wrap .ba-mobile-wave[hidden]{display:none}
