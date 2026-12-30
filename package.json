@@ -6,7 +6,8 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test:browser": "node --test browser-test/*.mjs"
+    "test:browser": "node --test browser-test/*.mjs",
+    "test:release-browser": "node --test browser-test/combat-shortcuts.mjs browser-test/local-save-concurrency.mjs browser-test/offline-checkpoint.mjs browser-test/save-transfer.mjs"
   },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
