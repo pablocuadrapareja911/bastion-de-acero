@@ -581,7 +581,22 @@ export function chooseDoctrine(s,i,choice){
 }
 function spendCash(s,amount){s.cash-=amount;if(s.phase==='wave'&&s.supplyLog)s.supplyLog.low=Math.min(s.supplyLog.low,Math.max(0,s.supplyLog.opening-(s.supplyLog.spent+=amount)));}
 export const canAct=s=>s.phase==='wave'||s.phase==='prep';
-export function build(s,i,kind){if(!canAct(s)||!Number.isInteger(i)||!Number.isInteger(kind)||!TOWERS[kind]||!towerAllowed(s,kind)||i<0||i>=s.towers.length||s.towers[i]||s.towers.filter(Boolean).length>=towerCap(s)||s.cash<towerPrice(s,kind)||!hasRange(s,i,kind))return false;const price=towerPrice(s,kind);spendCash(s,price);s.towers[i]={kind,lvl:1,branch:-1,order:0,cool:0,spend:price,builtInPrep:s.phase==='prep'?s.wave:null,aim:-Math.PI/2,kills:0,damage:0};const [x,y]=boardFor(s).pads[i];fx(s,'assemble',{x,y,life:.56,color:TOWERS[kind].color});if(kind===3)rallyBarracks(s,i);towerLine(s,kind,'build');return true;}
+// First reason a build would be refused, or null when it can go ahead. The
+// interface labels its button and its messages from this, so a refusal always
+// says why: the old single check answered "not enough supplies" even when the
+// real cause was the defence limit with plenty of supplies in hand.
+export function placementBlocker(s,i,kind){
+ if(!canAct(s))return 'phase';
+ if(!Number.isInteger(i)||i<0||i>=s.towers.length)return 'pad';
+ if(!Number.isInteger(kind)||!TOWERS[kind])return 'kind';
+ if(!towerAllowed(s,kind))return 'banned';
+ if(s.towers[i])return 'occupied';
+ if(s.towers.filter(Boolean).length>=towerCap(s))return 'cap';
+ if(!hasRange(s,i,kind))return 'range';
+ if(s.cash<towerPrice(s,kind))return 'cash';
+ return null;
+}
+export function build(s,i,kind){if(placementBlocker(s,i,kind)!==null)return false;const price=towerPrice(s,kind);spendCash(s,price);s.towers[i]={kind,lvl:1,branch:-1,order:0,cool:0,spend:price,builtInPrep:s.phase==='prep'?s.wave:null,aim:-Math.PI/2,kills:0,damage:0};const [x,y]=boardFor(s).pads[i];fx(s,'assemble',{x,y,life:.56,color:TOWERS[kind].color});if(kind===3)rallyBarracks(s,i);towerLine(s,kind,'build');return true;}
 export function upgrade(s,i,branch){const t=s.towers[i];if(!canAct(s)||!t||t.lvl!==1||(branch!==0&&branch!==1))return false;const p=upgradePrice(s,t.kind);if(s.cash<p)return false;spendCash(s,p);t.spend+=p;t.lvl=2;t.branch=branch;if(t.kind===3)t.squad.forEach(g=>{if(g.hp>0)g.hp=squadProfile(t).hp;else g.ready=Math.min(g.ready,squadProfile(t).respawn);});const [x,y]=boardFor(s).pads[i];fx(s,'assemble',{x,y,life:.74,color:'#ffe392'});towerLine(s,t.kind,'upgrade');return true;}
 export function tankMovesLeft(s,i){
  const t=s.towers[i];
@@ -737,10 +752,12 @@ function damage(s,e,d,t,source=null){if(e.hp<=0)return;e.flash=.13;const dealt=M
  e.hp-=d;if(e.hp<=0){objectiveKill(s,e,source);if(t)t.kills++;s.kills++;if(e.type===3)award(s,'boss');if(isFlying(e.type)&&++s.airKills>=5)award(s,'air');const bounty=EN[e.type].gold;s.cash+=bounty;if(s.supplyLog){s.supplyLog.bounty+=bounty;const previous=s.fx.find(f=>f.type==='supplies'&&f.life>.30&&Math.hypot(f.x-e.x,f.y-e.y)<42);if(previous)previous.value+=bounty;else fx(s,'supplies',{x:e.x,y:e.y,value:bounty,life:.85});}s.energy=Math.min(100,s.energy+.66);fx(s,'crack',{x:e.x,y:e.y,r:e.type===3?32:19,life:.47,color:e.type>=2?'#ffb05f':'#ffe79a',sound:isFlying(e.type)?'airFall':isArmored(e.type)?'crush':'silent'});}}
 // These effects never alter the passive stats of the existing towers.
 const BARRAGE_RADIUS=54;
+// Maneuvers start within basic attack range. Splash and chain still extend around the first target.
+export const maneuverRange=(s,t)=>stats(t,metaFlags(s.meta)).range;
 function tacticPlan(s,i){
  const t=s.towers[i];if(s.phase!=='wave'||s.tacticUsed||t?.lvl!==2)return null;
  const a=tacticSpec(t);if(!a)return null;
- const [x,y]=boardFor(s).pads[i],range=stats(t).range,visible=s.enemies.filter(e=>e.hp>0&&e.y>=5&&canHitType(t.kind,e.type));
+ const [x,y]=boardFor(s).pads[i],range=maneuverRange(s,t),visible=s.enemies.filter(e=>e.hp>0&&e.y>=5&&canHitType(t.kind,e.type));
  const inRange=visible.filter(e=>Math.hypot(e.x-x,e.y-y)<=range);
  if(!inRange.length)return null;
  const priority=(a,b)=>(s.paths[a.lane].length-a.d)-(s.paths[b.lane].length-b.d)||a.id-b.id;
@@ -768,7 +785,7 @@ export function activateTactic(s,i){
  if(a.kind==='snipe'||a.kind==='burst')for(const e of hit){fx(s,'shot',{pad:i,x,y:y-18,ex:e.x,ey:e.y-5,life:.36,color,sound:'silent'});damage(s,e,a.kind==='snipe'&&!isArmored(e.type)?Math.round(value*.55):value,t);}
  else if(a.kind==='barrage'||a.kind==='impact'){fx(s,'shell',{pad:i,x,y:y-21,ex:core.x,ey:core.y,r:a.kind==='impact'?22:BARRAGE_RADIUS,life:.58,color,sound:'silent'});for(const e of hit)damage(s,e,value,t);}
  else if(a.kind==='chain'){fx(s,'zap',{pad:i,x,y:y-30,ex:core.x,ey:core.y-7,life:.32,color,sound:'silent'});for(const e of hit){if(e!==core)fx(s,'zap',{x:core.x,y:core.y-7,ex:e.x,ey:e.y-7,life:.32,color,sound:'silent'});damage(s,e,value,t);}}
- else {fx(s,'pulse',{x,y,r:stats(t).range,life:.83,color});
+ else {fx(s,'pulse',{x,y,r:maneuverRange(s,t),life:.83,color});
   for(const e of hit){const slow=slowAgainst(e.type,FIELD_SPEED,value);e.tacticSlow=Math.max(e.tacticSlow??0,slow.duration);e.tacticSpeed=slow.speed;}}
 
  return hit.length;

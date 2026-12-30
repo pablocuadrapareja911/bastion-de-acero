@@ -24,3 +24,24 @@ export function writeLocalBatch(storage,changes){
   return restored?'unavailable':'incomplete';
  }
 }
+
+// Serialize cooperating tabs where Web Locks is available. The fallback still
+// rereads and checks the slot synchronously, but cannot exclude parallel agents.
+export function withSaveLock(locks,work){
+ if(!locks?.request)return Promise.resolve(work());
+ try{return locks.request('bastion-permanent-progress-v1',()=>work()).catch(()=> 'unavailable');}
+ catch{return Promise.resolve('unavailable');}
+}
+export function mergeLocalValue(storage,key,read,combine){
+ for(let attempt=0;attempt<3;attempt++){
+  const prior=read();
+  if(prior.raw===undefined)return {status:'unavailable'};
+  const value=combine(prior.value);
+  const raw=JSON.stringify(value);
+  if(value===prior.value||raw===prior.raw)return {status:'saved',entry:prior};
+  if(storage.getItem(key)!==prior.raw)continue;
+  storage.setItem(key,raw);
+  if(storage.getItem(key)===raw)return {status:'saved',entry:{value,status:'saved',raw}};
+ }
+ return {status:'stale',entry:read()};
+}

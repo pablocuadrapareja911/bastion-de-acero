@@ -26,7 +26,7 @@ export const TREES=Object.freeze([
  Object.freeze({id:'bastion',name:'Bastión',icon:'♜',nodes:Object.freeze([
   {id:'b1',icon:'♥',name:'Muros dobles',cost:1,detail:'+3 de vida máxima del bastión.'},
   {id:'b2',icon:'⚙',name:'Equipo de reparación',cost:1,detail:'Reparación recupera hasta 3 de vida.'},
-  {id:'b3',icon:'⛨',name:'Blindaje reactivo',cost:2,detail:'El blindaje de acero absorbe 3 fugas.'},
+  {id:'b3',icon:'⛨',name:'Blindaje reactivo',cost:2,detail:'El blindaje de acero absorbe 3 puntos de daño.'},
   {id:'b4',icon:'◎',name:'Antena amplificada',cost:2,detail:'La baliza cubre un 20% más y dura 2 s más.'},
   {id:'b5',icon:'♨',name:'Fuego dirigido',cost:3,detail:'+10% de daño a las defensas dentro de la baliza.'},
  ].map(Object.freeze))}),

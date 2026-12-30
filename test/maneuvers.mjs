@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {activateTactic,build,chooseReward,create,MASTERY_DAMAGE,MAPS,medals,powersAllowed,start,step,tacticSpec,tacticTargets,upgrade} from '../src/engine.mjs';
+import {activateTactic,combatStats,build,chooseReward,create,MASTERY_DAMAGE,MAPS,medals,powersAllowed,start,step,tacticSpec,tacticTargets,upgrade} from '../src/engine.mjs';
 import {chooseTransmission,transmissionFor} from '../src/story.mjs';
 const prepare=(kind,branch)=>{
  const s=create();const pad=5;s.cash=999;assert(build(s,pad,kind));assert(upgrade(s,pad,branch));
@@ -61,5 +61,29 @@ function bridge(branch){
 test('two real Puente Verde wins: early sniper versus early interception',()=>{
  for(const branch of [0,1]){
   const {s,used}=bridge(branch);assert.equal(s.phase,'won');assert(s.hp>=1);assert(medals(s)>=1);console.log(JSON.stringify({branch, hp:s.hp,medals:medals(s),used}));assert(used.includes(branch?'Ráfaga de intercepción':'Tiro perforante'));assert(used.length>=4);
+ }
+});
+
+test('maneuver starts within the displayed range and Tesla paints the same pulse radius',()=>{
+ for(const kind of [0,2]){
+  const [s,pad,t]=prepare(kind,kind===0?0:1);
+  s.meta=['t1'];t.copper=true;
+  const [x,y]=MAPS[s.map].pads[pad],radius=combatStats(s,t,pad).range;
+  const e={id:1,type:2,lane:0,d:160,x:x+radius+.01,y,hp:150};s.enemies=[e];
+  assert.equal(tacticTargets(s,pad),0);assert.equal(activateTactic(s,pad),0);
+  e.x=x+radius;assert.equal(tacticTargets(s,pad),1);assert.equal(activateTactic(s,pad),1);
+  if(kind===2)assert.equal(s.fx.findLast(f=>f.type==='pulse').r,radius);
+ }
+});
+
+test('maneuver starts within the displayed range and Tesla paints the same pulse radius',()=>{
+ for(const kind of [0,2]){
+  const [s,pad,t]=prepare(kind,kind===0?0:1);
+  s.meta=['t1'];t.copper=true;
+  const [x,y]=MAPS[s.map].pads[pad],radius=combatStats(s,t,pad).range;
+  const e={id:1,type:2,lane:0,d:160,x:x+radius+.01,y,hp:150};s.enemies=[e];
+  assert.equal(tacticTargets(s,pad),0);assert.equal(activateTactic(s,pad),0);
+  e.x=x+radius;assert.equal(tacticTargets(s,pad),1);assert.equal(activateTactic(s,pad),1);
+  if(kind===2)assert.equal(s.fx.findLast(f=>f.type==='pulse').r,radius);
  }
 });

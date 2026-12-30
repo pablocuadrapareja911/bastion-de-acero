@@ -624,3 +624,30 @@
 .ba-logistics-ledger small{font-size:10px;color:#f3dfb6}
 .ba-logistics-scout-tip{display:block;color:#ffe6a9;margin-top:2px}
 .ba-logistics-upgrade{margin:3px 0;font-size:11px;color:#ffe6a9}
+.ba-modal .ba-bubble .ba-bubble-ghost{display:block;visibility:hidden}
+.ba-modal .ba-bubble .ba-bubble-live{position:absolute;inset:7px 10px 8px}
+
+@media (orientation:landscape) and (max-height:450px){.ba-mobile-preview .ba-rim>.ba-overlay.ba-leave-overlay,.ba-mobile-playing .ba-rim .ba-board>.ba-overlay.ba-leave-overlay{position:fixed;padding:8px 12px}}
+.ba-checkpoint-card{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px;padding:10px;border:1px solid #8e9f91;border-radius:10px;background:#26382f;color:#fff2d6}
+.ba-checkpoint-card strong,.ba-checkpoint-card p{width:100%;margin:0}
+.ba-checkpoint-card p,.ba-checkpoint-note{font-size:13px;line-height:1.4}
+.ba-checkpoint-note{margin:8px 12px}
+.ba-wrap .ba-overlay.ba-checkpoint-screen{position:fixed;z-index:40;padding:12px}
+.ba-battle-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:2px 0 4px}
+.ba-battle-strip .ba-btn{min-width:0;min-height:44px;flex-direction:column;gap:3px;padding:4px 3px;box-shadow:none;line-height:1.12}
+.ba-battle-strip .ba-btn strong{font-size:10px;overflow-wrap:anywhere}
+.ba-battle-strip .ba-btn small{font-size:9px;color:#dce9dd;font-weight:650}
+.ba-battle-strip .ba-btn[aria-disabled=true]{background:#253944;color:#dce5df;cursor:default;border-color:#617683}
+.ba-battle-strip .ba-btn[aria-disabled=false]{border-color:#efd27e}
+.ba-mobile-playing .ba-life .ba-hud-armor{display:inline-flex;align-items:center;gap:1px;padding:1px 2px;color:#c6efff;font-size:10px;white-space:nowrap;background:#26475b;border-radius:3px}
+.ba-mobile-playing .ba-life .ba-hud-armor svg{width:10px;height:10px;color:inherit}
+@media(max-width:375px){.ba-mobile-playing .ba-life:has(.ba-hud-armor)>svg{display:none}.ba-mobile-playing .ba-life:has(.ba-hud-armor)>div{gap:2px}.ba-mobile-playing .ba-life:has(.ba-hud-armor) small{font-size:7px}}
+.ba-battle-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:2px 0 4px}
+.ba-battle-strip .ba-btn{min-width:0;min-height:44px;flex-direction:column;gap:3px;padding:4px 3px;box-shadow:none;line-height:1.12}
+.ba-battle-strip .ba-btn strong{font-size:10px;overflow-wrap:anywhere}
+.ba-battle-strip .ba-btn small{font-size:9px;color:#dce9dd;font-weight:650}
+.ba-battle-strip .ba-btn[aria-disabled=true]{background:#253944;color:#dce5df;cursor:default;border-color:#617683}
+.ba-battle-strip .ba-btn[aria-disabled=false]{border-color:#efd27e}
+.ba-mobile-playing .ba-life .ba-hud-armor{display:inline-flex;align-items:center;gap:1px;padding:1px 2px;color:#c6efff;font-size:10px;white-space:nowrap;background:#26475b;border-radius:3px}
+.ba-mobile-playing .ba-life .ba-hud-armor svg{width:10px;height:10px;color:inherit}
+@media(max-width:375px){.ba-mobile-playing .ba-life:has(.ba-hud-armor)>svg{display:none}.ba-mobile-playing .ba-life:has(.ba-hud-armor)>div{gap:2px}.ba-mobile-playing .ba-life:has(.ba-hud-armor) small{font-size:7px}}

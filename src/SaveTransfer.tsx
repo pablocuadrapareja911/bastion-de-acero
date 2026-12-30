@@ -4,9 +4,10 @@ import {decodeSave,encodeSave,MAX_SAVE,planImport} from './save-transfer.mjs';
 type Entry={medals:number;hp:number;kills:number};
 export type Save={hero:string;sound:boolean;records:Record<string,Entry>;relay:{leaks:number;hp:number}|null;awards:string[];upgrades:string[]};
 export type ImportPlan=ReturnType<typeof planImport>;
-export function SaveTransfer({current,ready,onImport}:{current:Save;ready:boolean;onImport:(plan:ImportPlan)=>string}){
+export function SaveTransfer({current,ready,onImport}:{current:Save;ready:boolean;onImport:(plan:ImportPlan)=>Promise<string>}){
  const [code,setCode]=useState(''),[copyStatus,setCopyStatus]=useState('');
  const [pasting,setPasting]=useState(false),[raw,setRaw]=useState(''),[incoming,setIncoming]=useState<Save|null>(null);
+ const [importing,setImporting]=useState(false), inFlight=useRef(false);
  const [preferences,setPreferences]=useState(false),[error,setError]=useState(''),[result,setResult]=useState('');
  const fileInput=useRef<HTMLInputElement>(null),revision=useRef(0);
  const canShareFiles=(()=>{try{return typeof navigator.canShare==='function'&&navigator.canShare({files:[new File(['{}'],'x.json',{type:'application/json'})]});}catch{return false;}})();
@@ -49,9 +50,11 @@ export function SaveTransfer({current,ready,onImport}:{current:Save;ready:boolea
   try{const text=await file.text();if(reading===revision.current)review(text);}
   catch{if(reading===revision.current)setError('No se pudo leer el archivo.');}
  }
- function apply(){
-  if(!plan||!hasChanges)return;
-  const status=onImport(plan);
+ async function apply(){
+  if(!plan||!hasChanges||inFlight.current)return;
+  const reviewed=revision.current;inFlight.current=true;setImporting(true);
+  const status=await onImport(plan);
+  inFlight.current=false;setImporting(false);if(revision.current!==reviewed)return;
   if(status!=='saved'){
    const messages:Record<string,string>={stale:'El progreso de este navegador cambió en otra pestaña. Recarga el juego antes de volver a importar.',unavailable:'No se pudo guardar la copia. Revisa si el navegador permite el almacenamiento y vuelve a intentarlo.',incomplete:'No se pudo completar la importación ni restaurar todos los datos. Conserva el código original y recarga para comprobar qué se guardó.'};
    setError(messages[status]??messages.unavailable);return;
@@ -62,7 +65,7 @@ export function SaveTransfer({current,ready,onImport}:{current:Save;ready:boolea
  }
  return <details className="ba-transfer">
   <summary>Trasladar progreso</summary>
-  <p>Pasa tus medallas, marca de Relevo, mejoras, logros y preferencias de una versión de Bastión a otra. La partida en curso no se incluye. La copia no se envía a ningún servidor.</p>
+  <p>Pasa tus medallas, marca de Relevo, mejoras, logros y preferencias de una versión de Bastión a otra. La copia no incluye la partida que guardas entre oleadas en Pausa, que se queda en este navegador. La copia no se envía a ningún servidor.</p>
   <ol className="ba-transfer-steps">
    <li>En el dispositivo que tiene tu progreso: pulsa «Preparar código» y después «{canShareFiles?'Compartir copia':'Guardar copia'}». Envíate el archivo como prefieras, por ejemplo por WhatsApp o Drive.</li>
    <li>En el que lo recibe: pulsa «Elegir copia», revisa lo que se añade y confirma.</li>
@@ -96,7 +99,7 @@ export function SaveTransfer({current,ready,onImport}:{current:Save;ready:boolea
     {!hasChanges&&<p>La copia no añade progreso con estas opciones.</p>}
    </>:<p role="alert">No se pudo combinar la copia con el progreso de este navegador. No se ha cambiado nada.</p>}
    <div className="ba-transfer-actions">
-    <button className="ba-btn ba-gold" type="button" disabled={!ready||!hasChanges} onClick={apply}>Importar progreso</button>
+    <button className="ba-btn ba-gold" type="button" disabled={!ready||!hasChanges||importing} onClick={()=>void apply()}>Importar progreso</button>
     <button className="ba-btn" type="button" onClick={clearReview}>Cancelar</button>
    </div>
   </div>}
