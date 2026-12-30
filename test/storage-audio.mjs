@@ -23,7 +23,7 @@ test('storage status separates hydration, pending writes, saved medals and local
  assert.match(recordStorageText({ready:false,status:'loading'}),/Cargando/);
  assert.match(recordStorageText({ready:true,status:'saving'}),/Guardando/);
  assert.match(recordStorageText({ready:true,status:'saved'},true),/Guardando/);
- assert.match(recordStorageText({ready:true,status:'saved'}),/navegador.*partida en curso no se guarda/);
+ assert.match(recordStorageText({ready:true,status:'saved'}),/navegador.*partida no se guarda automáticamente/);
  for(const status of ['memory','unknown','invalid'])assert.match(recordStorageText({ready:true,status}),/solo duran mientras el juego esté abierto/);
 });
 
