@@ -167,3 +167,9 @@ body {
  .ba-battle-layout .ba-battle-strip{order:-1;margin:0;padding:2px 6px;background:#182b31}
 }
 .ba-wrap .ba-mobile-wave[hidden]{display:none}
+
+/* Selector de idioma ES/EN/NO */
+.ba-lang{display:flex;align-items:center;gap:2px;margin-right:2px}
+.ba-lang button{font:inherit;font-size:10px;font-weight:900;letter-spacing:.06em;min-width:34px;min-height:44px;padding:0 6px;color:#c8d5d5;background:#2c4656;border:1px solid #67818a;border-radius:10px;box-shadow:0 2px #102730;cursor:pointer;touch-action:manipulation}
+.ba-lang button:hover{filter:brightness(1.1)}
+.ba-lang button.ba-lang-on{color:#3c2d24;background:linear-gradient(#ffe5a2,#f7bf60 61%,#e9a745);border-color:#ffe0a1}
